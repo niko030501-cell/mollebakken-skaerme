@@ -699,6 +699,19 @@
   .dpFlere[open] summary{ margin-bottom:10px; }
   #dpBeboerChips + .dpHjælp{ margin-top:0; }
 
+  /* Slet dag / slet hele ugen: røde, og placeret nederst væk fra Gem */
+  .dpSlet{ border-color:var(--ny-roed); margin-top:28px; }
+  .dpSlet h4{ color:var(--ny-roed); }
+  .dpSletDage{ display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; margin:8px 0 12px; }
+  .dpSletDag{ min-height:48px; border-radius:10px; background:#fff; color:var(--ny-sort); border:1.5px solid #CFCAC0; font-size:15px; font-weight:800; padding:0; }
+  .dpSletDag.valgt{ background:var(--ny-roed-lys); border-color:var(--ny-roed); color:var(--ny-roed); }
+  .dpSletDag:disabled{ opacity:.4; cursor:not-allowed; }
+  .dpSletKnapper{ display:flex; flex-direction:column; gap:10px; }
+  .dpSletKnapper .bsKnap{ min-height:52px; justify-content:center; font-size:17px; font-weight:800; }
+  .dpSletKnapper .bsKnap:disabled{ opacity:.45; cursor:not-allowed; }
+  .dpSletKnapper .bsKnap.hel{ background:var(--ny-roed); color:#fff; border-color:var(--ny-roed); }
+  @media (min-width:700px){ .dpSletKnapper{ flex-direction:row; } .dpSletKnapper .bsKnap{ flex:1 1 0; } }
+
   /* ---- Madplan: én ret pr. dag ---- */
   .sidehovedKnap[hidden]{ display:none; }
   .mpUge{ display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
@@ -1464,6 +1477,11 @@
       <section class="bfSektion dpSektion">
         <h4>Kopiér plan fra anden beboer</h4>
         <div id="dpKopiIndhold"></div>
+      </section>
+
+      <section class="bfSektion dpSektion dpSlet" aria-labelledby="dpSletTitel">
+        <h4 id="dpSletTitel">Start forfra</h4>
+        <div id="dpSletIndhold"></div>
       </section>
 
       <details class="bfSektion dpSektion dpFlere">
@@ -3792,6 +3810,8 @@ let dpTilføjValg = 'alle';    // alle | hverdage | weekend | selv
 let dpTilføjDage = [];        // de dage der er valgt ved "Vælg selv"
 let dpKopiKilde = null;       // { navn, rækker } mens kopiering afventer bekræftelse
 let dpGemtTimer = null;
+let dpSletDag = null;         // dagen valgt til "Slet dag"
+let dpSletBusy = false;       // true mens der spørges/slettes (låser knapperne)
 
 function dpNøgle(r){
   return JSON.stringify([r.tid, r.aktivitet, r.instruktion || '']);
@@ -3862,6 +3882,7 @@ async function hentDagsplan(){
     dpRedigerNøgle = null;
     dpFjernNøgle = null;
     dpKopiKilde = null;
+    dpSletDag = null;
     sidsteDagsplanData = [];
   }
   tegnDpBeboerChips();
@@ -3982,12 +4003,108 @@ function tegnDagsplanListe(){
   const container = document.getElementById('dagsplanListe');
   container.textContent = '';
   upOpdaterKnap();
+  tegnDpSlet();
   const punkter = dpPunkter();
   if(punkter.length === 0){
     container.appendChild(fsLav('div', 'fsIngen', 'Ingen punkter endnu. Tilføj det første herunder.'));
     return;
   }
   punkter.forEach(p => container.appendChild(lavDagsplanPunkt(p)));
+}
+
+// ---------- Slet dag / slet hele ugen ----------
+// Sletter altid på beboer (+ ugedag). Et punkt på flere dage består af én række pr. dag,
+// så "slet dag" fjerner kun den dags række, og punktet bliver stående på de andre dage.
+
+function dpRækkerForDag(dag){
+  return sidsteDagsplanData.filter(r => r.ugedag === dag);
+}
+
+function tegnDpSlet(){
+  const rod = document.getElementById('dpSletIndhold');
+  if(!rod) return;
+  rod.textContent = '';
+  const beboer = dpBeboer();
+  const antal = sidsteDagsplanData.length;
+  if(dpSletDag && dpRækkerForDag(dpSletDag).length === 0) dpSletDag = null;
+
+  rod.appendChild(fsLav('p', 'dpHjælp', antal === 0
+    ? 'Der er ingen punkter at slette.'
+    : 'Vælg en dag, eller slet hele ugen for ' + beboer + '.'));
+
+  const dage = fsLav('div', 'dpSletDage');
+  UGEDAGE.forEach((dag, i) => {
+    const har = dpRækkerForDag(dag).length > 0;
+    const knap = fsLav('button', 'dpSletDag' + (dpSletDag === dag ? ' valgt' : ''), DP_DAGE_BOGSTAV[i]);
+    knap.type = 'button';
+    knap.disabled = !har || dpSletBusy;
+    knap.setAttribute('aria-pressed', dpSletDag === dag ? 'true' : 'false');
+    knap.setAttribute('aria-label', dag + (har ? '' : ' (ingen punkter)'));
+    knap.addEventListener('click', () => { dpSletDag = dpSletDag === dag ? null : dag; tegnDpSlet(); });
+    dage.appendChild(knap);
+  });
+  rod.appendChild(dage);
+
+  const knapper = fsLav('div', 'dpSletKnapper');
+  const dagKnap = beskedKnap(dpSletDag ? 'Slet ' + dpSletDag.toLowerCase() : 'Slet denne dag', 'slet', 'slet', () => dpSlet(false));
+  dagKnap.disabled = !dpSletDag || dpSletBusy;
+  knapper.appendChild(dagKnap);
+  const ugeKnap = beskedKnap('Slet hele ugen', 'slet', 'slet hel', () => dpSlet(true));
+  ugeKnap.disabled = antal === 0 || dpSletBusy;
+  knapper.appendChild(ugeKnap);
+  rod.appendChild(knapper);
+}
+
+async function dpSlet(hel){
+  if(!sb || dpSletBusy) return;
+  const beboer = dpBeboer();
+  const dag = dpSletDag;
+  if(!beboer || (!hel && !dag)) return;
+  const rækker = hel ? sidsteDagsplanData : dpRækkerForDag(dag);
+  if(rækker.length === 0){ visToast('Der er intet at slette'); return; }
+  if(Object.keys(dpBusy).length > 0){ visToast('Vent et øjeblik, der gemmes stadig'); return; }
+
+  dpSletBusy = true;
+  tegnDpSlet();
+  let slettet = false;
+  let fejlede = false;
+  try{
+    const ja = await pkBekraeft(
+      hel ? 'Slet hele ugen?' : 'Slet ' + dag.toLowerCase() + '?',
+      hel ? 'Slet hele ugen for ' + beboer + '? Det kan ikke fortrydes.'
+          : 'Slet ' + dag.toLowerCase() + ' for ' + beboer + '? Det kan ikke fortrydes.',
+      'Ja, slet');
+    if(ja && beboer === dpBeboer()){
+      // Kun denne beboers rækker (og kun den valgte dag ved "slet dag")
+      let q = sb.from('ugeplaner').delete().eq('beboer', beboer);
+      if(!hel) q = q.eq('ugedag', dag);
+      const { data, error } = await q.select('id');
+      if(error) throw error;
+      // Intet slettet trods rækker på skærmen (fx manglende ret) = fejl, så planen ikke ser væk ud
+      if(!data || data.length === 0) throw new Error('Ingen rækker blev slettet');
+      slettet = true;
+    }
+  } catch(e){
+    console.error(e);
+    fejlede = true;
+    visToast('Fejl: planen blev ikke slettet. Prøv igen.', 4500);
+  } finally {
+    dpSletBusy = false;
+  }
+
+  if(!slettet && !fejlede){ tegnDpSlet(); return; }   // Annuller: intet ændret
+
+  // Nulstil alt, der kunne gemme den gamle plan tilbage, og hent den rigtige tilstand fra databasen
+  if(slettet){
+    dpRedigerNøgle = null;
+    dpFjernNøgle = null;
+    dpKopiKilde = null;
+    dpSletDag = null;
+    if(hel) dpGhosts = {};
+    tegnDpKopi();
+  }
+  await hentDagsplan();
+  if(slettet) visToast(hel ? 'Ugen er slettet' : 'Dagen er slettet');
 }
 
 // ---------- Print ugeplan (fast ugeplan: ugedag + tid, ingen datoer) ----------
