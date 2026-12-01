@@ -1234,6 +1234,9 @@
   /* ---- Print ugeplan ---- */
   .upKnap{ width:auto; min-height:48px; margin:0 0 14px; font-size:16px; background:#fff; color:var(--ny-sort); border:1.5px solid var(--ny-streg); }
   .upKnap:disabled{ opacity:.55; cursor:not-allowed; }
+  .dpTopKnapper{ display:flex; flex-wrap:wrap; gap:10px; margin:0 0 14px; }
+  .dpTopKnapper .upKnap{ margin:0; flex:1 1 180px; }
+  .upKnap.dpSletTop{ background:var(--ny-roed-lys); color:var(--ny-roed); border-color:var(--ny-roed); }
 
   /* Printvisningen er skjult på skærmen; .upMaal bruges kun til at måle højden uden for billedet */
   #printUgeplan{ display:none; }
@@ -1459,7 +1462,10 @@
 
       <div class="bfChips dpBeboerChips" id="dpBeboerChips"></div>
       <p class="dpHjælp">Skriv hvert punkt <strong>én gang</strong>. Tryk på de dage, det gælder.</p>
-      <button type="button" class="bsStorKnap upKnap" id="upKnap" onclick="printUgeplan()" disabled>Print ugeplan</button>
+      <div class="dpTopKnapper">
+        <button type="button" class="bsStorKnap upKnap" id="upKnap" onclick="printUgeplan()" disabled>Print ugeplan</button>
+        <button type="button" class="bsStorKnap upKnap dpSletTop" id="dpSletTopKnap" onclick="dpSlet(true)" disabled><span data-ikon="slet" data-storrelse="20"></span>Slet hele planen</button>
+      </div>
 
       <div id="dagsplanListe" class="dpListe"></div>
 
@@ -4027,6 +4033,8 @@ function tegnDpSlet(){
   const beboer = dpBeboer();
   const antal = sidsteDagsplanData.length;
   if(dpSletDag && dpRækkerForDag(dpSletDag).length === 0) dpSletDag = null;
+  const topKnap = document.getElementById('dpSletTopKnap');
+  if(topKnap) topKnap.disabled = antal === 0 || dpSletBusy;
 
   rod.appendChild(fsLav('p', 'dpHjælp', antal === 0
     ? 'Der er ingen punkter at slette.'
