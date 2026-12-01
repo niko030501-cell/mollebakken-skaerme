@@ -1217,6 +1217,37 @@
   .kodeKnapper button{ flex:1 1 0; min-height:48px; font-size:16px; font-weight:800; border-radius:14px; }
   .kodeJa{ background:var(--f-nu); color:#fff; }
   .kodeNej{ background:var(--f-baggrund); color:var(--f-tekst); border:2px solid var(--f-streg); }
+
+  /* ---- Print ugeplan ---- */
+  .upKnap{ width:auto; min-height:48px; margin:0 0 14px; font-size:16px; background:#fff; color:var(--ny-sort); border:1.5px solid var(--ny-streg); }
+  .upKnap:disabled{ opacity:.55; cursor:not-allowed; }
+
+  /* Printvisningen er skjult på skærmen; .upMaal bruges kun til at måle højden uden for billedet */
+  #printUgeplan{ display:none; }
+  #printUgeplan.upMaal{ display:block; position:absolute; left:-10000px; top:0; width:273mm; visibility:hidden; }
+  #printUgeplan{ font-family:'Archivo', sans-serif; color:#000; background:#fff; }
+  #printUgeplan .upTop{ display:flex; align-items:center; gap:4mm; margin:0 0 3mm; }
+  #printUgeplan h1{ font-size:2.1em; line-height:1.1; margin:0; font-weight:800; color:#000; }
+  #printUgeplan .upSkilt{ display:inline-flex; align-items:center; gap:1.5mm; padding:.5mm 3mm .5mm 1.5mm; border:.4mm solid #000; border-radius:5mm; font-size:1em; font-weight:700; }
+  #printUgeplan .upPrik{ display:inline-block; width:3.2mm; height:3.2mm; border-radius:50%; border:.3mm solid #000; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #printUgeplan table{ width:100%; border-collapse:collapse; table-layout:fixed; }
+  #printUgeplan thead{ display:table-header-group; }
+  #printUgeplan tr{ break-inside:avoid; page-break-inside:avoid; }
+  #printUgeplan th{ font-size:1.05em; font-weight:800; text-align:center; padding:1.2mm 1mm; border-bottom:.6mm solid #000; border-left:.5mm solid #000; }
+  #printUgeplan th:first-child{ border-left:0; }
+  #printUgeplan td{ vertical-align:top; padding:1mm 1.6mm; border-left:.5mm solid #000; border-bottom:.15mm solid #bbb; font-size:1em; line-height:1.2; overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
+  #printUgeplan td:first-child{ border-left:0; }
+  #printUgeplan .upTid{ display:block; font-weight:800; }
+  #printUgeplan .upTom{ color:#888; }
+  #printUgeplan .upFod{ margin:2mm 0 0; font-size:8pt; color:#666; }
+  #printUgeplan .upTitelRække th{ border:0; text-align:left; padding:0 0 1mm; }
+
+  @page{ size:A4 landscape; margin:12mm; }
+  @media print{
+    body > *:not(#printUgeplan){ display:none !important; }
+    html, body{ background:#fff !important; margin:0 !important; padding:0 !important; min-height:0 !important; }
+    #printUgeplan{ display:block; position:static; width:auto; visibility:visible; }
+  }
 </style>
 </head>
 
@@ -1415,6 +1446,7 @@
 
       <div class="bfChips dpBeboerChips" id="dpBeboerChips"></div>
       <p class="dpHjælp">Skriv hvert punkt <strong>én gang</strong>. Tryk på de dage, det gælder.</p>
+      <button type="button" class="bsStorKnap upKnap" id="upKnap" onclick="printUgeplan()" disabled>Print ugeplan</button>
 
       <div id="dagsplanListe" class="dpListe"></div>
 
@@ -3949,12 +3981,130 @@ function lavDagsplanPunkt(p){
 function tegnDagsplanListe(){
   const container = document.getElementById('dagsplanListe');
   container.textContent = '';
+  upOpdaterKnap();
   const punkter = dpPunkter();
   if(punkter.length === 0){
     container.appendChild(fsLav('div', 'fsIngen', 'Ingen punkter endnu. Tilføj det første herunder.'));
     return;
   }
   punkter.forEach(p => container.appendChild(lavDagsplanPunkt(p)));
+}
+
+// ---------- Print ugeplan (fast ugeplan: ugedag + tid, ingen datoer) ----------
+// Bygger en printvisning med DOM-metoder (textContent, så intet skal escapes) og kalder window.print().
+
+// "8:30" -> "08:30". "8.00-9.00" -> "08:00–09:00". Tom tid -> "Hele dagen" (vises øverst).
+function upTid(tid){
+  const s = (tid || '').toString().trim();
+  if(!s) return { min: -1, tekst: 'Hele dagen' };
+  const dele = s.split(/\s*[-–—]\s*/);
+  const fmt = function(x){
+    const m = x.match(/^(\d{1,2})[:.](\d{2})/);
+    return m ? String(parseInt(m[1], 10)).padStart(2, '0') + ':' + m[2] : null;
+  };
+  const fra = fmt(dele[0]);
+  if(!fra) return { min: 9998, tekst: s };
+  const til = dele.length > 1 ? fmt(dele[1]) : null;
+  return { min: tidTilMinutter(fra), tekst: til ? fra + '–' + til : fra };
+}
+
+function upAntalPunkter(){
+  return sidsteDagsplanData.length;
+}
+
+function upOpdaterKnap(){
+  const knap = document.getElementById('upKnap');
+  if(!knap) return;
+  const tom = upAntalPunkter() === 0;
+  knap.disabled = tom;
+  knap.textContent = tom ? 'Ingen ugeplan at printe' : 'Print ugeplan';
+}
+
+function upByg(beboer){
+  const dage = {};
+  UGEDAGE.forEach(function(d){ dage[d] = []; });
+  sidsteDagsplanData.forEach(function(r){
+    if(!dage[r.ugedag]) return;
+    const t = upTid(r.tid);
+    dage[r.ugedag].push({ min: t.min, tid: t.tekst, tekst: (r.aktivitet || '').toString() });
+  });
+  UGEDAGE.forEach(function(d){
+    dage[d].sort(function(a, b){ return (a.min - b.min) || a.tekst.localeCompare(b.tekst, 'da'); });
+  });
+  const antalRækker = Math.max(1, Math.max.apply(null, UGEDAGE.map(function(d){ return dage[d].length; })));
+
+  const rod = document.createElement('div');
+  const tabel = document.createElement('table');
+  const hoved = document.createElement('thead');
+
+  const titelRække = document.createElement('tr');
+  titelRække.className = 'upTitelRække';
+  const titelCelle = document.createElement('th');
+  titelCelle.colSpan = 7;
+  const top = fsLav('div', 'upTop');
+  top.appendChild(fsLav('h1', null, 'Ugeplan for ' + beboer));
+  const skilt = fsLav('span', 'upSkilt');
+  const prik = fsLav('span', 'upPrik');
+  prik.style.background = farveForBeboer(beboer);
+  skilt.appendChild(prik);
+  skilt.appendChild(fsLav('span', null, beboer));
+  top.appendChild(skilt);
+  titelCelle.appendChild(top);
+  titelRække.appendChild(titelCelle);
+  hoved.appendChild(titelRække);
+
+  const dagRække = document.createElement('tr');
+  UGEDAGE.forEach(function(d){ dagRække.appendChild(fsLav('th', null, d)); });
+  hoved.appendChild(dagRække);
+  tabel.appendChild(hoved);
+
+  const krop = document.createElement('tbody');
+  for(let i = 0; i < antalRækker; i++){
+    const tr = document.createElement('tr');
+    UGEDAGE.forEach(function(d){
+      const td = document.createElement('td');
+      const p = dage[d][i];
+      if(p){
+        td.appendChild(fsLav('span', 'upTid', p.tid));
+        td.appendChild(document.createTextNode(p.tekst));
+      } else if(i === 0){
+        td.appendChild(fsLav('span', 'upTom', '—'));
+      }
+      tr.appendChild(td);
+    });
+    krop.appendChild(tr);
+  }
+  tabel.appendChild(krop);
+  rod.appendChild(tabel);
+
+  const nu = new Date();
+  rod.appendChild(fsLav('p', 'upFod', 'Udskrevet ' + nu.getDate() + '. ' + FS_MÅNEDER[nu.getMonth()] + ' ' + nu.getFullYear()));
+  return rod;
+}
+
+function printUgeplan(){
+  const beboer = dpBeboer();
+  if(!beboer || upAntalPunkter() === 0) return;
+  let boks = document.getElementById('printUgeplan');
+  if(!boks){
+    boks = document.createElement('div');
+    boks.id = 'printUgeplan';
+    boks.lang = 'da';
+    document.body.appendChild(boks);
+  }
+  boks.textContent = '';
+  boks.appendChild(upByg(beboer));
+
+  // Find den største skrift (13 pt ned til 9 pt) der kan stå på én side. Siden er 186 mm høj minus margen.
+  boks.classList.add('upMaal');
+  const maxPx = 180 * 96 / 25.4;
+  const størrelser = [13, 12, 11, 10, 9.5, 9];
+  for(let i = 0; i < størrelser.length; i++){
+    boks.style.fontSize = størrelser[i] + 'pt';
+    if(boks.offsetHeight <= maxPx) break;
+  }
+  boks.classList.remove('upMaal');
+  window.print();
 }
 
 // Tænd/sluk en dag for et punkt og gem med det samme
