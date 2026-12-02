@@ -40,7 +40,7 @@ function trGemToken(t){
   } catch(e){ /* ignorer */ }
 }
 
-let pk = { fane: 'billeder', visning: 'billeder', data: null, valg: null, noter: null, soeg: '', fejl: '', traekId: null };
+let pk = { fane: 'idag', kat: 'alle', flyt: false, flytValgt: null, data: null, valg: null, noter: null, soeg: '', fejl: '', traekId: null, valgte: [], spoergsmaal: '' };
 
 let pkToastTimer = null;
 function pkToast(tekst){
@@ -276,7 +276,54 @@ async function pkLogind(){
   pkHent();
 }
 
-const PK_FANER = [['billeder', 'Billeder'], ['idag', 'Nu/Bagefter'], ['valg', 'Valg'], ['noter', 'Noter']];
+// ---------- Ikoner (tegnes med DOM-metoder, aldrig innerHTML) ----------
+
+const PK_IKONER = {
+  idag: ['M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M16 3v4M8 3v4M4 11h16'],
+  billeder: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
+  valg: ['M12 3v6', 'M12 9l-6 6v6', 'M12 9l6 6v6'],
+  noter: ['M6 3h9l4 4v14H6z', 'M14 3v5h5', 'M9 13h6M9 17h6'],
+  oje: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z'],
+  kamera: ['M4 8h3l2-3h6l2 3h3v12H4z', 'M12 11a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z'],
+  plus: ['M12 5v14M5 12h14'],
+  kopi: ['M8 8h11v13H8z', 'M5 16V3h11'],
+  flyt: ['M12 3v18M3 12h18', 'M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3']
+};
+
+function pkIkon(navn, storrelse){
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const s = String(storrelse || 24);
+  svg.setAttribute('width', s);
+  svg.setAttribute('height', s);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  (PK_IKONER[navn] || []).forEach(d => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  });
+  return svg;
+}
+
+// Knap med ikon og tekst
+function pkIkonKnap(ikon, tekst, klasse, handler){
+  const k = pkEl('button', 'pkKnap ' + (klasse || ''));
+  k.type = 'button';
+  k.appendChild(pkIkon(ikon, 20));
+  if(tekst) k.appendChild(pkEl('span', null, tekst));
+  if(handler) k.addEventListener('click', handler);
+  return k;
+}
+
+// ---------- Hoved og bundmenu ----------
+
+const PK_FANER = [['idag', 'I dag', 'idag'], ['billeder', 'Billeder', 'billeder'], ['valg', 'Valg', 'valg'], ['noter', 'Noter', 'noter']];
 
 function pkTegn(){
   const rod = document.getElementById('pkRod');
@@ -284,22 +331,22 @@ function pkTegn(){
   const scrollY = window.scrollY;
   rod.textContent = '';
 
+  const loggetInd = !!(trToken && pk.data);
+  const titel = loggetInd ? (PK_FANER.find(f => f[0] === pk.fane) || PK_FANER[0])[1] : 'Piktogrammer';
+
   const hoved = pkEl('header', 'sidehoved');
   const titelDiv = pkEl('div');
-  titelDiv.appendChild(pkEl('h1', 'sidehovedTitel', 'Piktogrammer'));
-  titelDiv.appendChild(pkEl('p', 'sidehovedSub', 'Billeder og ugeplan til ' + PK_BEBOER_NAVN));
+  titelDiv.appendChild(pkEl('h1', 'sidehovedTitel', titel));
+  titelDiv.appendChild(pkEl('p', 'sidehovedSub', 'Piktogrammer til ' + PK_BEBOER_NAVN));
   hoved.appendChild(titelDiv);
-  if(trToken && pk.data){
-    const knapper = pkEl('div', 'pkHovedKnapper');
-    knapper.appendChild(pkKnap('Se som ' + PK_BEBOER_NAVN, 'primaer', pkSeSom));
-    knapper.appendChild(pkKnap('Log ud', '', () => { trGemToken(null); pk.data = null; pk.valg = null; pk.fejl = ''; pkTegn(); }));
-    hoved.appendChild(knapper);
+  if(loggetInd){
+    hoved.appendChild(pkIkonKnap('oje', 'Se som ' + PK_BEBOER_NAVN, 'pkSeKnap', pkSeSom));
   }
   rod.appendChild(hoved);
 
   const nav = document.getElementById('pkNav');
   nav.textContent = '';
-  nav.hidden = !(trToken && pk.data);
+  nav.hidden = !loggetInd;
 
   if(!trToken){
     const kort = pkEl('div', 'kort');
@@ -323,30 +370,34 @@ function pkTegn(){
     return;
   }
 
-  PK_FANER.forEach(([id, navn]) => {
-    const f = pkEl('button', 'pkNavKnap' + (pk.fane === id ? ' aktiv' : ''), navn);
+  PK_FANER.forEach(([id, navn, ikon]) => {
+    const f = pkEl('button', 'pkNavKnap' + (pk.fane === id ? ' aktiv' : ''));
     f.type = 'button';
+    f.appendChild(pkIkon(ikon, 24));
+    f.appendChild(pkEl('span', null, navn));
     if(pk.fane === id) f.setAttribute('aria-current', 'page');
-    f.addEventListener('click', () => { pk.fane = id; pkTegn(); window.scrollTo(0, 0); });
+    f.addEventListener('click', () => {
+      if(pk.fane !== id){ pk.flyt = false; pk.flytValgt = null; }
+      pk.fane = id; pkTegn(); window.scrollTo(0, 0);
+    });
     nav.appendChild(f);
   });
 
   // Er et valg i gang, så husk personalen på det, uanset hvilken fane der er åben
   if(pk.valg && pk.valg.aktivt && pk.fane !== 'valg'){
-    const b = pkEl('div', 'pkInfo pkValgBanner');
-    b.appendChild(pkEl('span', null, 'Der er et valg i gang på ' + PK_BEBOER_NAVN + 's iPad: "' + pk.valg.aktivt.spoergsmaal + '"'));
-    b.appendChild(pkKnap('Gå til valget', 'primaer', () => { pk.fane = 'valg'; pkTegn(); }));
+    const b = pkEl('div', 'pkValgBanner');
+    b.appendChild(pkEl('span', null, 'Valg i gang på ' + PK_BEBOER_NAVN + 's iPad: "' + pk.valg.aktivt.spoergsmaal + '"'));
+    b.appendChild(pkKnap('Gå til valget', 'primaer', () => { pk.fane = 'valg'; pkTegn(); window.scrollTo(0, 0); }));
     rod.appendChild(b);
   }
 
-  if(pk.fane === 'billeder') pkTegnBilleder(rod);
-  else if(pk.fane === 'idag') pkTegnIdag(rod);
+  if(pk.fane === 'idag') pkTegnIdag(rod);
+  else if(pk.fane === 'billeder') pkTegnBilleder(rod);
   else if(pk.fane === 'valg') pkTegnValg(rod);
   else if(pk.fane === 'noter') pkTegnNoter(rod);
 
   window.scrollTo(0, scrollY);
 }
-
 
 // ---------- Fanen Billeder ----------
 
@@ -354,31 +405,36 @@ function pkAntalManglerBillede(){
   return pk.data.aktiviteter.filter(a => !a.piktogram_id && !a.fast_valg_id).length;
 }
 
-function pkTegnBilleder(rod){
-  const mangler = pkAntalManglerBillede();
-  const v = pkEl('div', 'pkVaelger');
-  const b1 = pkEl('button', pk.visning === 'billeder' ? 'aktiv' : '', 'Alle billeder');
-  const b2 = pkEl('button', pk.visning === 'ugeplan' ? 'aktiv' : '',
-    'Ugeplanens aktiviteter' + (mangler ? ' (' + mangler + ' mangler billede)' : ''));
-  b1.type = b2.type = 'button';
-  b1.addEventListener('click', () => { pk.visning = 'billeder'; pkTegn(); });
-  b2.addEventListener('click', () => { pk.visning = 'ugeplan'; pkTegn(); });
-  v.appendChild(b1); v.appendChild(b2);
-  rod.appendChild(v);
-
-  if(pk.visning === 'ugeplan') pkTegnUgeplan(rod); else pkTegnAlleBilleder(rod);
+function pkFab(ikon, label, handler){
+  const b = pkEl('button', 'pkFab');
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.appendChild(pkIkon(ikon, 28));
+  b.addEventListener('click', handler);
+  return b;
 }
 
-function pkTegnAlleBilleder(rod){
+function pkTegnBilleder(rod){
   const d = pk.data;
-  const vises = d.piktogrammer.filter(p => p.vises && p.sti).length;
-  const udenFil = d.piktogrammer.filter(p => !p.sti).length;
+  if(pk.kat !== 'alle' && !d.kategorier.some(k => k.id === pk.kat)) pk.kat = 'alle';
 
+  // Kategori-knapper (kan scrolles sidelæns)
+  const chips = pkEl('div', 'pkChips');
+  const lavChip = (tekst, aktiv, farve, handler, ekstra) => {
+    const c = pkEl('button', 'pkChip' + (aktiv ? ' aktiv' : '') + (ekstra ? ' ' + ekstra : ''));
+    c.type = 'button';
+    if(farve){ const p = pkEl('span', 'pkPrik'); p.style.background = farve; c.appendChild(p); }
+    c.appendChild(pkEl('span', null, tekst));
+    c.addEventListener('click', handler);
+    return c;
+  };
+  chips.appendChild(lavChip('Alle', pk.kat === 'alle', null, () => { pk.kat = 'alle'; pkTegn(); }));
+  d.kategorier.forEach(k => chips.appendChild(lavChip(k.navn, pk.kat === k.id, k.farve, () => { pk.kat = k.id; pkTegn(); })));
+  chips.appendChild(lavChip('+ Kategori', false, null, () => pkRedigerKategori(null), 'ny'));
+  rod.appendChild(chips);
+
+  // Værktøjslinje: søg, rediger kategori, flyt
   const vt = pkEl('div', 'pkVaerktoej');
-  const tael = pkEl('div', 'pkTael', vises + ' af ' + d.piktogrammer.length + ' billeder vises for ' + PK_BEBOER_NAVN);
-  if(udenFil) tael.appendChild(pkEl('small', null, udenFil + ' billeder mangler billedfil og vises ikke. Tryk på dem for at vælge et billede.'));
-  vt.appendChild(tael);
-
   const soeg = document.createElement('input');
   soeg.type = 'search'; soeg.className = 'pkSoeg'; soeg.placeholder = 'Søg i billeder';
   soeg.setAttribute('aria-label', 'Søg i billeder');
@@ -391,85 +447,124 @@ function pkTegnAlleBilleder(rod){
     if(ny){ ny.focus(); try { ny.setSelectionRange(pos, pos); } catch(e){ /* ignorer */ } }
   });
   vt.appendChild(soeg);
-
-  vt.appendChild(pkKnap('+ Tilføj', 'primaer', () => {
-    if(!d.kategorier.length){ pkToast('Opret først en kategori.'); return; }
-    pkVaelgBillede(true, filer => pkTilfoej(filer));
-  }));
-  vt.appendChild(pkKnap('Ny kategori', '', () => pkRedigerKategori(null)));
+  const valgtKat = d.kategorier.find(k => k.id === pk.kat);
+  if(valgtKat) vt.appendChild(pkKnap('Rediger kategori', '', () => pkRedigerKategori(valgtKat)));
+  const flyt = pkIkonKnap('flyt', pk.flyt ? 'Færdig' : 'Flyt', pk.flyt ? 'primaer' : '', () => {
+    pk.flyt = !pk.flyt; pk.flytValgt = null;
+    if(pk.flyt) pk.soeg = '';
+    pkTegn();
+  });
+  vt.appendChild(flyt);
   rod.appendChild(vt);
 
+  if(pk.flyt){
+    rod.appendChild(pkEl('div', 'pkInfo', 'Flyt-tilstand: træk et billede hen på et andet, eller tryk på ét billede og dernæst på det billede, det skal stå foran. Det virker inden for samme kategori.'));
+  }
+
   if(!d.kategorier.length){
-    rod.appendChild(pkEl('div', 'pkInfo', 'Der er ingen kategorier endnu. Tryk "Ny kategori" for at begynde.'));
+    rod.appendChild(pkEl('div', 'pkInfo', 'Der er ingen kategorier endnu. Tryk "+ Kategori" for at begynde.'));
     return;
   }
 
   const q = pk.soeg.trim().toLowerCase();
+  const udenFil = d.piktogrammer.filter(p => !p.sti).length;
+  if(udenFil) rod.appendChild(pkEl('div', 'pkInfo', udenFil + ' billeder mangler billedfil og vises ikke for ' + PK_BEBOER_NAVN + '. Tryk på dem for at vælge et billede.'));
+
   let vist = 0;
-  d.kategorier.forEach((k, ki) => {
+  d.kategorier.forEach(k => {
+    if(pk.kat !== 'alle' && pk.kat !== k.id) return;
     const alle = d.piktogrammer.filter(p => p.kategori_id === k.id);
     const liste = q ? alle.filter(p => p.navn.toLowerCase().indexOf(q) >= 0) : alle;
     if(q && !liste.length) return;
     vist++;
 
     const sek = pkEl('section', 'pkKat');
-    const h = pkEl('div', 'pkKatHoved');
-    const prik = pkEl('span', 'pkPrik'); prik.style.background = k.farve;
-    h.appendChild(prik);
-    const navn = pkEl('div', 'pkKatNavn', k.navn);
-    navn.appendChild(pkEl('small', null, alle.length + ' billeder'));
-    h.appendChild(navn);
-    h.appendChild(pkKnap('Rediger', '', () => pkRedigerKategori(k)));
-    sek.appendChild(h);
-
-    const g = pkEl('div', 'pkGitter');
+    if(pk.kat === 'alle'){
+      const h = pkEl('div', 'pkKatHoved');
+      const prik = pkEl('span', 'pkPrik'); prik.style.background = k.farve;
+      h.appendChild(prik);
+      h.appendChild(pkEl('div', 'pkKatNavn', k.navn));
+      sek.appendChild(h);
+    }
+    const g = pkEl('div', 'pkGitter' + (pk.flyt ? ' flyt' : ''));
     if(!liste.length) g.appendChild(pkEl('div', 'pkInfo', 'Ingen billeder i denne kategori endnu.'));
-    liste.forEach(p => g.appendChild(pkFelt(p, k, !q)));
+    liste.forEach(p => g.appendChild(pkFelt(p, k, pk.flyt && !q)));
     sek.appendChild(g);
-    void ki;
     rod.appendChild(sek);
   });
   if(q && !vist) rod.appendChild(pkEl('div', 'pkInfo', 'Ingen billeder passer til "' + pk.soeg + '".'));
+
+  rod.appendChild(pkFab('kamera', 'Tilføj billede', () => {
+    if(!d.kategorier.length){ pkToast('Opret først en kategori.'); return; }
+    pkVaelgBillede(true, filer => pkTilfoej(filer));
+  }));
 }
 
-function pkFelt(p, k, kanTraekkes){
-  const f = pkEl('div', 'pkFelt' + (p.vises ? '' : ' skjult'));
-  f.tabIndex = 0;
-  f.setAttribute('role', 'button');
-  f.setAttribute('aria-label', 'Ret ' + p.navn);
+// Et billede i gitteret: tryk åbner redigering. I flyt-tilstand kan billedet trækkes eller vælges og sættes foran et andet.
+function pkFelt(p, k, flytTilstand){
+  const f = pkEl('button', 'pkTile' + (p.vises ? '' : ' skjult') + (pk.flytValgt === p.id ? ' valgt' : ''));
+  f.type = 'button';
+  f.dataset.id = p.id;
+  f.dataset.kat = p.kategori_id;
+  f.setAttribute('aria-label', (flytTilstand ? 'Flyt ' : 'Ret ') + p.navn);
   f.style.setProperty('--k', k.farve);
   const bil = pkEl('div', 'pkBillede' + (p.sti ? '' : ' mangler'));
   if(p.sti) bil.appendChild(pkBilledeEl(p.sti, p.navn)); else bil.textContent = 'Mangler billede';
+  if(!p.vises) bil.appendChild(pkEl('span', 'pkSkjultMaerke', 'Skjult'));
   f.appendChild(bil);
   f.appendChild(pkEl('div', 'pkNavn', p.navn));
 
-  const bund = pkEl('div', 'pkFeltBund');
-  bund.appendChild(pkEl('span', null, p.vises ? 'Vises' : 'Skjult'));
-  const sw = pkEl('button', 'pkSwitch');
-  sw.type = 'button';
-  sw.setAttribute('role', 'switch');
-  sw.setAttribute('aria-pressed', String(p.vises));
-  sw.setAttribute('aria-label', 'Vises for ' + PK_BEBOER_NAVN + ': ' + p.navn);
-  sw.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    p.vises = !p.vises;                  // vises med det samme; rulles tilbage ved fejl
-    pkTegn();
-    const res = await pkKald('personale_pik_ret', { p_id: p.id, p_navn: null, p_kategori_id: null, p_billede_path: null, p_vises: p.vises });
-    if(res.fejl){ p.vises = !p.vises; pkTegn(); pkToast(res.fejl); }
+  let start = null, traekker = false, taelder = false;
+
+  f.addEventListener('click', () => {
+    if(taelder){ taelder = false; return; }   // klikket efter et træk tæller ikke
+    if(!flytTilstand){ pkRedigerBillede(p); return; }
+    if(!pk.flytValgt){ pk.flytValgt = p.id; pkTegn(); return; }
+    if(pk.flytValgt === p.id){ pk.flytValgt = null; pkTegn(); return; }
+    const fra = pk.flytValgt;
+    pk.flytValgt = null;
+    pkFlytFoer(fra, p.id);
   });
-  bund.appendChild(sw);
-  f.appendChild(bund);
 
-  f.addEventListener('click', () => pkRedigerBillede(p));
-  f.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); pkRedigerBillede(p); } });
-
-  // Træk for at ændre rækkefølge (inden for kategorien). Pilene i redigeringsdialogen virker overalt.
-  if(kanTraekkes){
-    f.draggable = true;
-    f.addEventListener('dragstart', e => { pk.traekId = p.id; f.classList.add('traekkes'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', p.id); } catch(x){ /* ignorer */ } });
-    f.addEventListener('dragend', () => { pk.traekId = null; f.classList.remove('traekkes'); });
-    f.addEventListener('dragover', e => { if(pk.traekId) e.preventDefault(); });
-    f.addEventListener('drop', e => { e.preventDefault(); pkFlytFoer(pk.traekId, p.id); });
+  if(flytTilstand){
+    const ryd = () => { document.querySelectorAll('.pkTile.maal').forEach(e => e.classList.remove('maal')); };
+    const under = (x, y) => {
+      const e = document.elementFromPoint(x, y);
+      return e ? e.closest('.pkTile') : null;
+    };
+    f.addEventListener('pointerdown', e => {
+      start = { x: e.clientX, y: e.clientY };
+      traekker = false;
+      try { f.setPointerCapture(e.pointerId); } catch(x){ /* ignorer */ }
+    });
+    f.addEventListener('pointermove', e => {
+      if(!start) return;
+      if(!traekker && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10){
+        traekker = true; pk.traekId = p.id; f.classList.add('traekkes');
+      }
+      if(!traekker) return;
+      // Rul siden, når fingeren er tæt på kanten
+      if(e.clientY < 110) window.scrollBy(0, -16);
+      else if(e.clientY > window.innerHeight - 160) window.scrollBy(0, 16);
+      ryd();
+      const mal = under(e.clientX, e.clientY);
+      if(mal && mal !== f && mal.dataset.kat === p.kategori_id) mal.classList.add('maal');
+    });
+    const slut = (e, gem) => {
+      if(!start) return;
+      const harTraek = traekker;
+      start = null; traekker = false; pk.traekId = null;
+      f.classList.remove('traekkes');
+      ryd();
+      if(!harTraek) return;
+      taelder = true;
+      setTimeout(() => { taelder = false; }, 120);
+      if(!gem) return;
+      const mal = under(e.clientX, e.clientY);
+      if(mal && mal !== f && mal.dataset.kat === p.kategori_id) pkFlytFoer(p.id, mal.dataset.id);
+    };
+    f.addEventListener('pointerup', e => slut(e, true));
+    f.addEventListener('pointercancel', e => slut(e, false));
   }
   return f;
 }
@@ -497,7 +592,7 @@ async function pkGemRaekkefoelge(hvad, ider){
 function pkTilfoej(filer){
   const d = pk.data;
   const rader = filer.map((f, i) => ({
-    nr: i, fil: f, navn: pkNavnFraFil(f.name), kategori_id: d.kategorier[0].id,
+    nr: i, fil: f, navn: pkNavnFraFil(f.name), kategori_id: (d.kategorier.some(k => k.id === pk.kat) ? pk.kat : d.kategorier[0].id),
     sti: null, preview: URL.createObjectURL(f), status: 'Klargør …', fejl: false, fjernet: false
   }));
   let gemmer = false;
@@ -626,6 +721,19 @@ function pkRedigerBillede(p){
     const sel = pkKategoriVaelger(p.kategori_id);
     boks.appendChild(pkFeltRække('Kategori', sel, 'pkRetKat'));
 
+    // Vises for beboeren (skjulte billeder slettes ikke)
+    let visesNy = p.vises;
+    const visesRække = pkEl('div', 'pkFeltRække pkVisesRække');
+    visesRække.appendChild(pkEl('label', null, 'Vises for ' + PK_BEBOER_NAVN));
+    const sw = pkEl('button', 'pkSwitch');
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-pressed', String(visesNy));
+    sw.setAttribute('aria-label', 'Vises for ' + PK_BEBOER_NAVN);
+    sw.addEventListener('click', () => { visesNy = !visesNy; sw.setAttribute('aria-pressed', String(visesNy)); gem.disabled = false; });
+    visesRække.appendChild(sw);
+    boks.appendChild(visesRække);
+
     // Rækkefølge inden for kategorien (alternativ til at trække)
     const raek = pkEl('div', 'pkFeltRække');
     raek.appendChild(pkEl('label', null, 'Placering i kategorien'));
@@ -671,7 +779,7 @@ function pkRedigerBillede(p){
       const res = await pkKald('personale_pik_ret', {
         p_id: p.id, p_navn: navn.value.trim(),
         p_kategori_id: sel.value !== p.kategori_id ? sel.value : null,
-        p_billede_path: nySti, p_vises: null
+        p_billede_path: nySti, p_vises: visesNy !== p.vises ? visesNy : null
       });
       if(res.fejl){ fejl.textContent = res.fejl; return; }
       if(nySti && p.sti) await pkSletFil(p.sti);   // gammel fil ryddes, hvis ingen andre bruger den
@@ -765,7 +873,7 @@ function pkRedigerKategori(k){
 
 // ---------- Ugeplanens aktiviteter: kobling til billede eller fast valg ----------
 
-function pkTegnUgeplan(rod){
+function pkTegnUgeplan(rod, luk){
   const d = pk.data;
   const mangler = pkAntalManglerBillede();
   const info = pkEl('div', 'pkInfo');
@@ -804,7 +912,7 @@ function pkTegnUgeplan(rod){
     tekst.appendChild(pkEl('div', 'pkAktMeta', (har ? koblet + ' · ' : '') + a.antal + (a.antal === 1 ? ' gang' : ' gange') + ' om ugen'));
     knap.appendChild(tekst);
     knap.appendChild(pkEl('span', 'pkMaerke ' + (har ? 'ok' : 'mangler'), har ? 'Har billede' : 'Mangler billede'));
-    knap.addEventListener('click', () => pkVaelgKobling(a));
+    knap.addEventListener('click', () => { if(luk) luk(); pkVaelgKobling(a); });
     rod.appendChild(knap);
   });
 }
@@ -942,80 +1050,148 @@ function pkFotoEl(url, navn, klasse){
 function pkTegnIdag(rod){
   const d = pk.data;
 
-  // ---------- Med beboeren i dag ----------
-  const kort = pkEl('div', 'kort');
-  kort.appendChild(pkEl('h3', null, 'Med ' + PK_BEBOER_NAVN + ' i dag'));
-  const med = d.med_idag || [];
-  if(!med.length){
-    kort.appendChild(pkEl('p', 'pkAktMeta', 'Ingen er valgt endnu. ' + PK_BEBOER_NAVN + ' ser først en medarbejder, når der er valgt et tidsrum.'));
-  }
-  med.forEach(m => {
-    const st = pkMedStatus(m);
-    const r = pkEl('div', 'pkMedRække');
-    r.appendChild(pkFotoEl(m.billede, m.navn, 'pkMedFoto'));
-    const t = pkEl('div', 'pkAktTekst');
-    t.appendChild(pkEl('div', 'pkAktNavn', m.navn));
-    t.appendChild(pkEl('div', 'pkAktMeta', pkKlokke(m.start) + '–' + pkKlokke(m.slut)));
-    r.appendChild(t);
-    r.appendChild(pkEl('span', 'pkStatusMaerke ' + st.klasse, st.tekst));
-    r.appendChild(pkKnap('Ret tid', '', () => pkMedTid(m, null)));
-    r.appendChild(pkKnap('Fjern', 'fare', async () => {
-      const ja = await pkBekraeft('Fjern ' + m.navn + '?', m.navn + ' er ikke længere med ' + PK_BEBOER_NAVN + ' i dag.', 'Ja, fjern');
-      if(!ja) return;
-      const res = await pkKald('personale_pik_med_slet', { p_id: m.id });
-      if(res.fejl){ pkToast(res.fejl); return; }
-      pkHent();
-    }));
-    kort.appendChild(r);
-  });
-  const vaelg = pkKnap('Vælg dig fra dagens vagtplan', 'primaer', pkVaelgVagt);
-  vaelg.style.marginTop = '12px';
-  kort.appendChild(vaelg);
-  kort.appendChild(pkEl('p', 'pkAktMeta', 'Navn og foto slettes automatisk ved dagens slutning og gemmes ikke på ' + PK_BEBOER_NAVN + 's iPad efter dagen.'));
-  rod.appendChild(kort);
-
-  // ---------- Dagens plan ----------
+  // ---------- Dagens punkter ----------
   const nu = new Date();
   const dagNavn = PK_UGEDAGE[nu.getDay()];
   const punkter = (d.ugeplan || [])
     .filter(p => p.ugedag === dagNavn && pkMinutter(p.tid) != null)
     .map(p => ({ min: pkMinutter(p.tid), tid: p.tid, aktivitet: p.aktivitet }))
     .sort((a, b) => a.min - b.min);
-
-  const plan = pkEl('div', 'kort');
-  plan.appendChild(pkEl('h3', null, 'Dagens plan (' + dagNavn.toLowerCase() + ')'));
-  if(!punkter.length) plan.appendChild(pkEl('p', 'pkAktMeta', 'Der er ingen punkter i ugeplanen i dag.'));
   const nuMin = pkNuMinutter();
   let aktuelt = -1;
   punkter.forEach((p, i) => { if(p.min <= nuMin) aktuelt = i; });
 
-  punkter.forEach((p, i) => {
-    const a = d.aktiviteter.find(x => x.aktivitet === p.aktivitet) || { aktivitet: p.aktivitet, antal: 1, piktogram_id: null, fast_valg_id: null };
-    const har = !!(a.piktogram_id || a.fast_valg_id);
-    const knap = pkEl('button', 'pkAkt pkPlanRække' + (har ? '' : ' mangler') + (i === aktuelt ? ' nuRække' : ''));
-    knap.type = 'button';
-    knap.appendChild(pkEl('span', 'pkPlanTid', pkKlokke(p.tid)));
-
-    const bil = pkEl('div', 'pkAktBillede');
-    if(a.piktogram_id){
-      const pik = d.piktogrammer.find(x => x.id === a.piktogram_id);
-      if(pik && pik.sti) bil.appendChild(pkBilledeEl(pik.sti, pik.navn));
-    } else if(a.fast_valg_id){
+  const aktFor = p => d.aktiviteter.find(x => x.aktivitet === p.aktivitet) || { aktivitet: p.aktivitet, antal: 1, piktogram_id: null, fast_valg_id: null };
+  const billedeFor = a => {
+    if(a.piktogram_id) return d.piktogrammer.find(x => x.id === a.piktogram_id) || null;
+    if(a.fast_valg_id){
       const v = d.faste_valg.find(x => x.id === a.fast_valg_id);
-      const f = v && d.piktogrammer.find(x => x.id === v.piktogram_ids[0]);
-      if(f && f.sti) bil.appendChild(pkBilledeEl(f.sti, ''));
+      return (v && d.piktogrammer.find(x => x.id === v.piktogram_ids[0])) || null;
     }
-    knap.appendChild(bil);
+    return null;
+  };
 
-    const t = pkEl('div', 'pkAktTekst');
-    t.appendChild(pkEl('div', 'pkAktNavn', p.aktivitet));
-    knap.appendChild(t);
-    if(i === aktuelt) knap.appendChild(pkEl('span', 'pkNuMaerke', 'NU'));
-    knap.appendChild(pkEl('span', 'pkMaerke ' + (har ? 'ok' : 'mangler'), har ? 'Skift billede' : 'Mangler billede'));
-    knap.addEventListener('click', () => pkVaelgKobling(a));
-    plan.appendChild(knap);
+  // ---------- Kort: Nu ----------
+  const med = d.med_idag || [];
+  const medNu = med.filter(m => pkMedStatus(m).klasse === 'nu');
+
+  const nuKort = pkEl('div', 'pkNuKort');
+  nuKort.appendChild(pkEl('div', 'pkSektionTekst lys', 'Nu'));
+  if(aktuelt >= 0){
+    const p = punkter[aktuelt];
+    const a = aktFor(p);
+    const bil = billedeFor(a);
+    const r = pkEl('button', 'pkNuRække');
+    r.type = 'button';
+    r.setAttribute('aria-label', 'Ret billede til ' + p.aktivitet);
+    const bb = pkEl('div', 'pkNuBillede' + (bil && bil.sti ? '' : ' mangler'));
+    if(bil && bil.sti) bb.appendChild(pkBilledeEl(bil.sti, bil.navn)); else bb.textContent = 'Mangler billede';
+    r.appendChild(bb);
+    const t = pkEl('div', 'pkNuTekst');
+    t.appendChild(pkEl('div', 'pkNuNavn', p.aktivitet));
+    t.appendChild(pkEl('div', 'pkNuMeta', 'Fra kl. ' + pkKlokke(p.tid)));
+    r.appendChild(t);
+    r.addEventListener('click', () => pkVaelgKobling(a));
+    nuKort.appendChild(r);
+  } else {
+    nuKort.appendChild(pkEl('div', 'pkNuNavn', punkter.length ? 'Ingenting endnu' : 'Ingen punkter i dag'));
+    nuKort.appendChild(pkEl('div', 'pkNuMeta', punkter.length ? 'Dagens første punkt er kl. ' + pkKlokke(punkter[0].tid) : 'Der er ingen punkter i ugeplanen i dag.'));
+  }
+  // Hvem der er med Leyla lige nu
+  const medLinje = pkEl('button', 'pkMedNu');
+  medLinje.type = 'button';
+  if(medNu.length){
+    medNu.forEach(m => medLinje.appendChild(pkFotoEl(m.billede, m.navn, 'pkMedFotoLille')));
+    medLinje.appendChild(pkEl('span', null, 'Med ' + PK_BEBOER_NAVN + ': ' + medNu.map(m => m.navn).join(' og ')));
+  } else {
+    medLinje.appendChild(pkEl('span', null, 'Ingen er valgt til at være med ' + PK_BEBOER_NAVN + '. Tryk for at vælge.'));
+  }
+  medLinje.addEventListener('click', pkVaelgVagt);
+  nuKort.appendChild(medLinje);
+  rod.appendChild(nuKort);
+
+  // ---------- Bagefter: de næste 2 ----------
+  const efter = punkter.slice(aktuelt + 1, aktuelt + 3);
+  if(efter.length){
+    rod.appendChild(pkEl('div', 'pkSektionTekst', 'Bagefter'));
+    efter.forEach(p => {
+      const a = aktFor(p);
+      const bil = billedeFor(a);
+      const har = !!(a.piktogram_id || a.fast_valg_id);
+      const k = pkEl('button', 'pkEfterKort' + (har ? '' : ' mangler'));
+      k.type = 'button';
+      k.appendChild(pkEl('span', 'pkPlanTid', pkKlokke(p.tid)));
+      const bb = pkEl('div', 'pkAktBillede');
+      if(bil && bil.sti) bb.appendChild(pkBilledeEl(bil.sti, bil.navn));
+      k.appendChild(bb);
+      const t = pkEl('div', 'pkAktTekst');
+      t.appendChild(pkEl('div', 'pkAktNavn', p.aktivitet));
+      if(!har) t.appendChild(pkEl('div', 'pkAktMeta', 'Mangler billede'));
+      k.appendChild(t);
+      k.addEventListener('click', () => pkVaelgKobling(a));
+      rod.appendChild(k);
+    });
+  }
+
+  // ---------- Stor guld knap ----------
+  const stor = pkEl('button', 'pkStorKnap', 'Giv ' + PK_BEBOER_NAVN + ' et valg');
+  stor.type = 'button';
+  stor.addEventListener('click', () => { pk.fane = 'valg'; pkTegn(); window.scrollTo(0, 0); });
+  rod.appendChild(stor);
+
+  // ---------- Mere ----------
+  const mangler = pkAntalManglerBillede();
+  const mere = pkEl('div', 'pkMere');
+  mere.appendChild(pkKnap('Alle aktiviteter' + (mangler ? ' (' + mangler + ' mangler billede)' : ''), '', () => {
+    pkDialog('Ugeplanens aktiviteter', (boks, luk) => {
+      pkTegnUgeplan(boks, luk);
+      const rk = pkEl('div', 'pkKnapRække');
+      const hoejre = pkEl('div', 'hoejre');
+      hoejre.appendChild(pkKnap('Luk', '', luk));
+      rk.appendChild(hoejre);
+      boks.appendChild(rk);
+    }, true);
+  }));
+  mere.appendChild(pkKnap('Med ' + PK_BEBOER_NAVN + ' i dag', '', pkMedOversigt));
+  mere.appendChild(pkKnap('Log ud', '', () => { trGemToken(null); pk.data = null; pk.valg = null; pk.fejl = ''; pkTegn(); }));
+  rod.appendChild(mere);
+}
+
+// Oversigt over, hvem der er med beboeren i dag (ret tid, fjern, tilføj)
+function pkMedOversigt(){
+  const d = pk.data;
+  pkDialog('Med ' + PK_BEBOER_NAVN + ' i dag', (boks, luk) => {
+    const med = d.med_idag || [];
+    if(!med.length){
+      boks.appendChild(pkEl('p', 'pkAktMeta', 'Ingen er valgt endnu. ' + PK_BEBOER_NAVN + ' ser først en medarbejder, når der er valgt et tidsrum.'));
+    }
+    med.forEach(m => {
+      const st = pkMedStatus(m);
+      const r = pkEl('div', 'pkMedRække');
+      r.appendChild(pkFotoEl(m.billede, m.navn, 'pkMedFoto'));
+      const t = pkEl('div', 'pkAktTekst');
+      t.appendChild(pkEl('div', 'pkAktNavn', m.navn));
+      t.appendChild(pkEl('div', 'pkAktMeta', pkKlokke(m.start) + '–' + pkKlokke(m.slut)));
+      r.appendChild(t);
+      r.appendChild(pkEl('span', 'pkStatusMaerke ' + st.klasse, st.tekst));
+      r.appendChild(pkKnap('Ret tid', '', () => { luk(); pkMedTid(m, null); }));
+      r.appendChild(pkKnap('Fjern', 'fare', async () => {
+        const ja = await pkBekraeft('Fjern ' + m.navn + '?', m.navn + ' er ikke længere med ' + PK_BEBOER_NAVN + ' i dag.', 'Ja, fjern');
+        if(!ja) return;
+        const res = await pkKald('personale_pik_med_slet', { p_id: m.id });
+        if(res.fejl){ pkToast(res.fejl); return; }
+        luk(); pkHent();
+      }));
+      boks.appendChild(r);
+    });
+    boks.appendChild(pkEl('p', 'pkAktMeta', 'Navn og foto slettes automatisk ved dagens slutning og gemmes ikke på ' + PK_BEBOER_NAVN + 's iPad efter dagen.'));
+    const rk = pkEl('div', 'pkKnapRække');
+    rk.appendChild(pkKnap('Vælg dig fra vagtplanen', 'primaer', () => { luk(); pkVaelgVagt(); }));
+    const hoejre = pkEl('div', 'hoejre');
+    hoejre.appendChild(pkKnap('Luk', '', luk));
+    rk.appendChild(hoejre);
+    boks.appendChild(rk);
   });
-  rod.appendChild(plan);
 }
 
 // Trin 1: vælg dig selv fra dagens vagtplan
@@ -1184,18 +1360,46 @@ function pkTegnValg(rod){
   // ---------- Valg i gang ----------
   if(valg.aktivt) rod.appendChild(pkAktivtValgKort(valg.aktivt));
 
-  // ---------- Faste valg ----------
-  const kort = pkEl('div', 'kort');
-  const hoved = pkEl('div', 'pkVaerktoej');
-  hoved.appendChild(pkEl('h3', 'pkTael', 'Faste valg'));
-  hoved.appendChild(pkKnap('Start hurtigt valg', '', () => pkHurtigtValg()));
-  hoved.appendChild(pkKnap('+ Nyt fast valg', 'primaer', () => pkRedigerValg(null)));
-  kort.appendChild(hoved);
+  // ---------- Vælg 2-4 billeder ----------
+  pk.valgte = pk.valgte.filter(id => pkBilledeMedId(id));
+  rod.appendChild(pkEl('div', 'pkSektionTekst', valg.aktivt ? 'Nyt valg' : 'Vælg 2 billeder'));
+  const side = pkEl('div', 'pkValgSide');
+  const vaelger = pkEl('div', 'pkVaelgBoks');
+  const opdater = () => { start.disabled = pk.valgte.length < 2; };
+  pkBygVaelger(vaelger, pk.valgte, 4, () => { opdater(); fejl.textContent = ''; });
+  side.appendChild(vaelger);
+  side.appendChild(pkEl('p', 'pkAktMeta', 'Tryk på billederne for at vælge dem (2 til 4). Tryk på et valgt billede øverst for at fjerne det igen.'));
+
+  const sp = document.createElement('input');
+  sp.type = 'text'; sp.maxLength = 120; sp.placeholder = 'Hvad vil du nu?';
+  sp.value = pk.spoergsmaal;
+  sp.setAttribute('aria-label', 'Spørgsmål (valgfrit)');
+  sp.addEventListener('input', () => { pk.spoergsmaal = sp.value; });
+  side.appendChild(pkFeltRække('Spørgsmål (valgfrit, siges højt)', sp, 'pkSpoergsmaal'));
+
+  const fejl = pkEl('div', 'pkFejl');
+  const start = pkEl('button', 'pkStorKnap', 'Vis til ' + PK_BEBOER_NAVN);
+  start.type = 'button';
+  start.addEventListener('click', async () => {
+    if(pk.valgte.length < 2){ fejl.textContent = 'Vælg mindst 2 billeder.'; return; }
+    start.disabled = true;
+    const ok = await pkStartValg(null, pk.valgte.slice(), pk.spoergsmaal.trim() || 'Hvad vil du nu?');
+    if(ok){ pk.valgte = []; pk.spoergsmaal = ''; pkTegn(); } else { opdater(); }
+  });
+  opdater();
+  side.appendChild(start);
+  side.appendChild(fejl);
+  rod.appendChild(side);
+
+  // ---------- Faste valg: ét tryk ----------
+  rod.appendChild(pkEl('div', 'pkSektionTekst', 'Faste valg'));
   if(!d.faste_valg.length){
-    kort.appendChild(pkEl('p', 'pkAktMeta', 'Der er ingen faste valg endnu. Et fast valg har 2-4 billeder og et spørgsmål, der siges højt, fx "Vil du gå eller cykle?".'));
+    rod.appendChild(pkEl('p', 'pkAktMeta', 'Der er ingen faste valg endnu. Et fast valg har 2-4 billeder og et spørgsmål, der siges højt, fx "Vil du gå eller cykle?".'));
   }
   d.faste_valg.forEach(v => {
-    const r = pkEl('div', 'pkMedRække');
+    const r = pkEl('div', 'pkFastRække');
+    const k = pkEl('button', 'pkFastKnap');
+    k.type = 'button';
     const stribe = pkEl('div', 'pkMiniStribe');
     v.piktogram_ids.forEach(id => {
       const p = pkBilledeMedId(id);
@@ -1203,19 +1407,22 @@ function pkTegnValg(rod){
       if(p && p.sti) b.appendChild(pkBilledeEl(p.sti, p.navn));
       stribe.appendChild(b);
     });
-    r.appendChild(stribe);
+    k.appendChild(stribe);
     const t = pkEl('div', 'pkAktTekst');
     t.appendChild(pkEl('div', 'pkAktNavn', v.navn));
     t.appendChild(pkEl('div', 'pkAktMeta', '"' + v.sporgsmaal + '"'));
-    r.appendChild(t);
-    r.appendChild(pkKnap('Vis på ' + PK_BEBOER_NAVN + 's iPad', 'primaer', () => pkStartValg(v.id, null, null)));
+    k.appendChild(t);
+    k.addEventListener('click', () => pkStartValg(v.id, null, null));
+    r.appendChild(k);
     r.appendChild(pkKnap('Ret', '', () => pkRedigerValg(v)));
-    kort.appendChild(r);
+    rod.appendChild(r);
   });
-  rod.appendChild(kort);
+  const nyt = pkIkonKnap('plus', 'Nyt fast valg', '', () => pkRedigerValg(null));
+  nyt.classList.add('pkBred');
+  rod.appendChild(nyt);
 
   // ---------- Ja, Nej og Mere ----------
-  const jnm = pkEl('div', 'kort');
+  const jnm = pkEl('div', 'kort pkJnmKort');
   jnm.appendChild(pkEl('h3', null, 'Ja, Nej og Mere'));
   jnm.appendChild(pkEl('p', 'pkAktMeta', 'Standard er tommel op, tommel ned og et plus. Du kan erstatte dem med egne billeder, fx tegnet for "mere" fra tegn til tale.'));
   const eget = valg.ja_nej_mere || {};
@@ -1281,32 +1488,10 @@ function pkRedigerValg(v){
 // Start et valg på beboerens iPad
 async function pkStartValg(fastId, ider, spoergsmaal){
   const res = await pkKald('personale_pik_valg_start', { p_fast_valg_id: fastId, p_piktogram_ids: ider, p_spoergsmaal: spoergsmaal });
-  if(res.fejl){ pkToast(res.fejl); return; }
+  if(res.fejl){ pkToast(res.fejl); return false; }
   pkToast('Valget vises nu på ' + PK_BEBOER_NAVN + 's iPad');
-  pkHent();
-}
-
-// Hurtigt valg: vælg 2-4 billeder uden at gemme et fast valg
-function pkHurtigtValg(){
-  const valgte = [];
-  pkDialog('Hurtigt valg', (boks, luk) => {
-    const sp = document.createElement('input');
-    sp.type = 'text'; sp.maxLength = 120; sp.value = 'Hvad vil du?';
-    boks.appendChild(pkFeltRække('Spørgsmål (siges højt)', sp, 'pkHurtigtSp'));
-    const fejl = pkEl('div', 'pkFejl');
-    pkBygVaelger(boks, valgte, 4, () => { fejl.textContent = ''; });
-    boks.appendChild(fejl);
-    const rk = pkEl('div', 'pkKnapRække');
-    const hoejre = pkEl('div', 'hoejre');
-    hoejre.appendChild(pkKnap('Annuller', '', luk));
-    hoejre.appendChild(pkKnap('Vis på iPad', 'primaer', async () => {
-      if(valgte.length < 2){ fejl.textContent = 'Vælg mindst 2 billeder.'; return; }
-      luk();
-      pkStartValg(null, valgte, sp.value.trim());
-    }));
-    rk.appendChild(hoejre);
-    boks.appendChild(rk);
-  }, true);
+  await pkHent();
+  return true;
 }
 
 // Ja / Nej / Mere: vælg billede til én af dem (eller tilbage til standardsymbolet)
@@ -1453,21 +1638,27 @@ function pkTegnNoter(rod){
     pkHentNoter();
     return;
   }
-  const kort = pkEl('div', 'kort');
   const hoved = pkEl('div', 'pkVaerktoej');
-  hoved.appendChild(pkEl('h3', 'pkTael', 'Seneste registreringer'));
-  const kopi = pkKnap('Kopiér som tekst', 'primaer', async () => {
-    const linjer = pk.noter.map(pkNoteTekst);
-    const ok = await pkKopier('Piktogram-noter for ' + PK_BEBOER_NAVN + '\n\n' + linjer.join('\n'));
-    pkToast(ok ? 'Kopieret. Sæt ind i journalen.' : 'Kunne ikke kopiere. Marker teksten og kopier selv.');
-  });
-  kopi.disabled = !pk.noter.length;
-  hoved.appendChild(kopi);
+  hoved.appendChild(pkEl('div', 'pkSektionTekst', 'Seneste registreringer'));
   hoved.appendChild(pkKnap('Opdater', '', () => { pk.noter = null; pkTegn(); }));
-  kort.appendChild(hoved);
-  if(!pk.noter.length) kort.appendChild(pkEl('p', 'pkAktMeta', 'Der er ingen registreringer endnu.'));
-  pk.noter.forEach(n => kort.appendChild(pkEl('div', 'pkNote', pkNoteTekst(n))));
-  rod.appendChild(kort);
+  rod.appendChild(hoved);
+
+  if(!pk.noter.length) rod.appendChild(pkEl('div', 'pkInfo', 'Der er ingen registreringer endnu. De kommer, når du noterer svaret på et valg.'));
+  pk.noter.forEach(n => {
+    const kort = pkEl('div', 'pkNoteKort');
+    kort.appendChild(pkEl('div', 'pkNoteDato', pkDatoTekst(n.tidspunkt)));
+    kort.appendChild(pkEl('div', 'pkNoteTekst', pkNoteTekst(n).replace(/^[^–]*– /, '')));
+    rod.appendChild(kort);
+  });
+
+  // Rund guld knap: kopier alle noter som tekst, så de kan sættes ind i journalen
+  if(pk.noter.length){
+    rod.appendChild(pkFab('kopi', 'Kopiér noter som tekst', async () => {
+      const linjer = pk.noter.map(pkNoteTekst);
+      const ok = await pkKopier('Piktogram-noter for ' + PK_BEBOER_NAVN + '\n\n' + linjer.join('\n'));
+      pkToast(ok ? 'Kopieret. Sæt ind i journalen.' : 'Kunne ikke kopiere. Marker teksten og kopier selv.');
+    }));
+  }
 }
 
 // Mens fanen Valg er åben, følger den med i, hvad beboeren trykker på (og om et valg er åbnet på iPad'en)

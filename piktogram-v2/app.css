@@ -53,85 +53,85 @@ input, select, textarea{
 
 /* Piktogram-admin (side #piktogram i Møllebakken-appen). Arver farver og skrifttype fra index.html. */
 
-#piktogram .pkFaner{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 18px; }
-#piktogram .pkFane{
+.pkFaner{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 18px; }
+.pkFane{
   min-height:46px; padding:0 20px; border-radius:12px; font-size:15px; font-weight:700;
   background:#fff; color:var(--mørk); border:1px solid #e1e7e4;
 }
-#piktogram .pkFane.aktiv{ background:var(--mørk); color:#fff; border-color:var(--mørk); }
+.pkFane.aktiv{ background:var(--mørk); color:#fff; border-color:var(--mørk); }
 
-#piktogram .pkVaelger{ display:flex; gap:8px; margin:0 0 14px; flex-wrap:wrap; }
-#piktogram .pkVaelger button{
+.pkVaelger{ display:flex; gap:8px; margin:0 0 14px; flex-wrap:wrap; }
+.pkVaelger button{
   min-height:44px; padding:0 16px; border-radius:999px; font-size:14px; font-weight:700;
   background:#fff; border:1px solid #d1d9d6; color:var(--mørk);
 }
-#piktogram .pkVaelger button.aktiv{ background:var(--mørk); color:#fff; border-color:var(--mørk); }
+.pkVaelger button.aktiv{ background:var(--mørk); color:#fff; border-color:var(--mørk); }
 
-#piktogram .pkVaerktoej{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 16px; }
-#piktogram .pkTael{ font-size:16px; font-weight:700; flex:1 1 220px; }
-#piktogram .pkTael small{ display:block; font-weight:400; color:var(--tekst-svag); font-size:13px; margin-top:2px; }
-#piktogram .pkSoeg{ flex:1 1 200px; min-width:160px; min-height:46px; }
-#piktogram .pkKnap{
+.pkVaerktoej{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 16px; }
+.pkTael{ font-size:16px; font-weight:700; flex:1 1 220px; }
+.pkTael small{ display:block; font-weight:400; color:var(--tekst-svag); font-size:13px; margin-top:2px; }
+.pkSoeg{ flex:1 1 200px; min-width:160px; min-height:46px; }
+.pkKnap{
   min-height:46px; padding:0 18px; border-radius:12px; font-size:15px; font-weight:700;
   background:#fff; color:var(--mørk); border:1px solid #d1d9d6; display:inline-flex; align-items:center; gap:8px;
 }
-#piktogram .pkKnap.primaer{ background:var(--guld); border-color:var(--guld); color:var(--mørk); }
-#piktogram .pkKnap.fare{ color:var(--rød); border-color:#e8b9b9; }
-#piktogram .pkKnap:disabled{ opacity:.45; cursor:default; }
+.pkKnap.primaer{ background:var(--guld); border-color:var(--guld); color:var(--mørk); }
+.pkKnap.fare{ color:var(--rød); border-color:#e8b9b9; }
+.pkKnap:disabled{ opacity:.45; cursor:default; }
 
 /* ---- Kategorier og billedfelter ---- */
-#piktogram .pkKat{ margin:0 0 22px; }
-#piktogram .pkKatHoved{ display:flex; align-items:center; gap:10px; margin:0 0 10px; }
-#piktogram .pkPrik{ width:16px; height:16px; border-radius:50%; flex:0 0 auto; }
-#piktogram .pkKatNavn{ font-size:18px; font-weight:800; flex:1; }
-#piktogram .pkKatNavn small{ font-weight:400; color:var(--tekst-svag); font-size:13px; margin-left:8px; }
-#piktogram .pkGitter{ display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:10px; }
+.pkKat{ margin:0 0 22px; }
+.pkKatHoved{ display:flex; align-items:center; gap:10px; margin:0 0 10px; }
+.pkPrik{ width:16px; height:16px; border-radius:50%; flex:0 0 auto; }
+.pkKatNavn{ font-size:18px; font-weight:800; flex:1; }
+.pkKatNavn small{ font-weight:400; color:var(--tekst-svag); font-size:13px; margin-left:8px; }
+.pkGitter{ display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:10px; }
 
-#piktogram .pkFelt{
+.pkFelt{
   background:#fff; border:1px solid #e1e7e4; border-radius:14px; padding:8px; display:flex; flex-direction:column; gap:6px;
   position:relative; text-align:left; color:var(--mørk);
 }
-#piktogram .pkFelt.skjult .pkBillede, #piktogram .pkFelt.skjult .pkNavn{ opacity:.4; }
-#piktogram .pkFelt.traekkes{ outline:3px solid var(--guld); }
-#piktogram .pkBillede{
+.pkFelt.skjult .pkBillede, .pkFelt.skjult .pkNavn{ opacity:.4; }
+.pkFelt.traekkes{ outline:3px solid var(--guld); }
+.pkBillede{
   width:100%; aspect-ratio:1; border-radius:10px; object-fit:contain; display:flex; align-items:center; justify-content:center;
   background:color-mix(in srgb, var(--k, #999) 18%, #fff); overflow:hidden;
 }
-#piktogram .pkBillede img{ width:100%; height:100%; object-fit:contain; }
-#piktogram .pkBillede.mangler{ background:#fff; border:2px dashed #d9a3a3; color:var(--rød); font-size:12px; font-weight:700; text-align:center; padding:6px; }
-#piktogram .pkNavn{ font-size:14px; font-weight:700; line-height:1.2; min-height:2.4em; overflow:hidden; }
-#piktogram .pkFeltBund{ display:flex; align-items:center; justify-content:space-between; gap:6px; }
-#piktogram .pkFeltBund span{ font-size:12px; color:var(--tekst-svag); }
+.pkBillede img{ width:100%; height:100%; object-fit:contain; }
+.pkBillede.mangler{ background:#fff; border:2px dashed #d9a3a3; color:var(--rød); font-size:12px; font-weight:700; text-align:center; padding:6px; }
+.pkNavn{ font-size:14px; font-weight:700; line-height:1.2; min-height:2.4em; overflow:hidden; }
+.pkFeltBund{ display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.pkFeltBund span{ font-size:12px; color:var(--tekst-svag); }
 
 /* Kontakt (vises for beboeren til/fra) */
-#piktogram .pkSwitch{
+.pkSwitch{
   width:52px; height:32px; border-radius:16px; background:#c9d1ce; position:relative; padding:0; flex:0 0 auto;
 }
-#piktogram .pkSwitch::after{
+.pkSwitch::after{
   content:''; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff;
 }
-#piktogram .pkSwitch[aria-pressed="true"]{ background:var(--grøn); }
-#piktogram .pkSwitch[aria-pressed="true"]::after{ left:23px; }
-#piktogram .pkSwitch::before{ content:''; position:absolute; inset:-8px -4px; }   /* større trykflade */
+.pkSwitch[aria-pressed="true"]{ background:var(--grøn); }
+.pkSwitch[aria-pressed="true"]::after{ left:23px; }
+.pkSwitch::before{ content:''; position:absolute; inset:-8px -4px; }   /* større trykflade */
 
 /* ---- Ugeplanens aktiviteter ---- */
-#piktogram .pkAkt{
+.pkAkt{
   display:flex; align-items:center; gap:14px; width:100%; min-height:72px; text-align:left;
   background:#fff; border:1px solid #e1e7e4; border-left:6px solid var(--grøn); border-radius:12px;
   padding:10px 14px; margin:0 0 8px; color:var(--mørk);
 }
-#piktogram .pkAkt.mangler{ border-left-color:var(--rød); background:#fdf3f3; }
-#piktogram .pkAktTekst{ flex:1; min-width:0; }
-#piktogram .pkAktNavn{ font-size:16px; font-weight:800; }
-#piktogram .pkAktMeta{ font-size:13px; color:var(--tekst-svag); }
-#piktogram .pkAktBillede{ width:52px; height:52px; border-radius:10px; overflow:hidden; flex:0 0 auto; background:#eef1ee; }
-#piktogram .pkAktBillede img{ width:100%; height:100%; object-fit:contain; }
-#piktogram .pkMaerke{ font-size:13px; font-weight:800; padding:6px 12px; border-radius:999px; flex:0 0 auto; }
-#piktogram .pkMaerke.mangler{ background:var(--rød); color:#fff; }
-#piktogram .pkMaerke.ok{ background:#e3efe8; color:var(--grøn); }
+.pkAkt.mangler{ border-left-color:var(--rød); background:#fdf3f3; }
+.pkAktTekst{ flex:1; min-width:0; }
+.pkAktNavn{ font-size:16px; font-weight:800; }
+.pkAktMeta{ font-size:13px; color:var(--tekst-svag); }
+.pkAktBillede{ width:52px; height:52px; border-radius:10px; overflow:hidden; flex:0 0 auto; background:#eef1ee; }
+.pkAktBillede img{ width:100%; height:100%; object-fit:contain; }
+.pkMaerke{ font-size:13px; font-weight:800; padding:6px 12px; border-radius:999px; flex:0 0 auto; }
+.pkMaerke.mangler{ background:var(--rød); color:#fff; }
+.pkMaerke.ok{ background:#e3efe8; color:var(--grøn); }
 
-#piktogram .pkInfo{ padding:14px 16px; border-radius:12px; background:#fff; border:1px solid #e1e7e4; margin:0 0 14px; }
-#piktogram .pkFejl{ color:var(--rød); font-weight:700; margin-top:10px; }
+.pkInfo{ padding:14px 16px; border-radius:12px; background:#fff; border:1px solid #e1e7e4; margin:0 0 14px; }
+.pkFejl{ color:var(--rød); font-weight:700; margin-top:10px; }
 
 /* ---- Dialoger ---- */
 .pkOverlay{
@@ -183,7 +183,7 @@ input, select, textarea{
 .pkSe iframe{ flex:1; border:0; background:#E9E4DB; width:100%; }
 
 /* ---- Fanen I dag ---- */
-#piktogram .pkMedRække, .pkDialog .pkMedRække{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #eef1ee; flex-wrap:wrap; }
+.pkMedRække, .pkDialog .pkMedRække{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #eef1ee; flex-wrap:wrap; }
 .pkMedFoto{ width:56px; height:56px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:#e1e7e4; }
 .pkMedFoto.tom{ display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; color:var(--tekst-svag); }
 .pkStatusMaerke{ font-size:13px; font-weight:800; padding:6px 12px; border-radius:999px; flex:0 0 auto; }
@@ -199,59 +199,182 @@ input, select, textarea{
 
 /* ---- Fanen Valg og Noter ---- */
 .pkValgStribe{ display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin:0 0 14px; min-height:40px; align-items:start; }
-#piktogram .pkMiniStribe{ display:flex; gap:8px; flex:0 0 auto; }
-#piktogram .pkMiniStribe.stor{ flex-wrap:wrap; gap:14px; margin:10px 0; }
-#piktogram .pkValgBillede{ width:150px; text-align:center; padding:8px; border:3px solid transparent; border-radius:14px; opacity:.55; }
-#piktogram .pkValgBillede img{ width:100%; aspect-ratio:1; object-fit:contain; border-radius:10px; background:#eef1ee; }
-#piktogram .pkValgBillede.valgt{ opacity:1; border-color:var(--grøn); background:#eaf3ee; }
-#piktogram .pkAktivtValg{ border:2px solid var(--guld); }
+.pkMiniStribe{ display:flex; gap:8px; flex:0 0 auto; }
+.pkMiniStribe.stor{ flex-wrap:wrap; gap:14px; margin:10px 0; }
+.pkValgBillede{ width:150px; text-align:center; padding:8px; border:3px solid transparent; border-radius:14px; opacity:.55; }
+.pkValgBillede img{ width:100%; aspect-ratio:1; object-fit:contain; border-radius:10px; background:#eef1ee; }
+.pkValgBillede.valgt{ opacity:1; border-color:var(--grøn); background:#eaf3ee; }
+.pkAktivtValg{ border:2px solid var(--guld); }
 
 /* Tre lige store svarknapper: ens i størrelse og udseende, ingen ligner en fejl */
-#piktogram .pkSvarRække{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:12px; }
-#piktogram .pkSvarKnap{
+.pkSvarRække{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:12px; }
+.pkSvarKnap{
   min-height:76px; border-radius:14px; font-size:17px; font-weight:800; padding:8px 12px;
   background:#fff; color:var(--mørk); border:2px solid var(--mørk);
 }
-#piktogram .pkSvarKnap:active{ background:#eef1ee; }
+.pkSvarKnap:active{ background:#eef1ee; }
 
-#piktogram .pkJnmRække{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
-#piktogram .pkJnm{
+.pkJnmRække{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.pkJnm{
   background:#fff; border:2px solid #e1e7e4; border-radius:14px; padding:12px; text-align:center; color:var(--mørk);
   border-top:8px solid var(--c);
 }
-#piktogram .pkJnm.ja{ --c:#5E9A74; }
-#piktogram .pkJnm.nej{ --c:#C2605A; }
-#piktogram .pkJnm.mere{ --c:#5183B0; }
-#piktogram .pkJnmBillede{
+.pkJnm.ja{ --c:#5E9A74; }
+.pkJnm.nej{ --c:#C2605A; }
+.pkJnm.mere{ --c:#5183B0; }
+.pkJnmBillede{
   width:96px; height:96px; margin:0 auto 8px; border-radius:12px; background:#eef1ee; overflow:hidden;
   display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:var(--tekst-svag); padding:4px;
 }
-#piktogram .pkJnmBillede img{ width:100%; height:100%; object-fit:contain; }
+.pkJnmBillede img{ width:100%; height:100%; object-fit:contain; }
 
-#piktogram .pkNote{ padding:10px 0; border-bottom:1px solid #eef1ee; font-size:15px; line-height:1.4; }
+.pkNote{ padding:10px 0; border-bottom:1px solid #eef1ee; font-size:15px; line-height:1.4; }
 
-#piktogram .pkValgBanner{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border:2px solid var(--guld); font-weight:700; }
+.pkValgBanner{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border:2px solid var(--guld); font-weight:700; }
 
 /* ---- Telefon først: store trykflader (min. 48 px) ---- */
-#piktogram .pkKnap, .pkDialog .pkKnap, .pkEkstra button, #piktogram .pkVaelger button, .pkSeHoved button{ min-height:48px; }
-#piktogram .pkSoeg, .pkFeltRække input[type=text], .pkFeltRække select, .pkTilfoejRække input[type=text], .pkTilfoejRække select{ min-height:48px; }
+.pkKnap, .pkDialog .pkKnap, .pkEkstra button, .pkVaelger button, .pkSeHoved button{ min-height:48px; }
+.pkSoeg, .pkFeltRække input[type=text], .pkFeltRække select, .pkTilfoejRække input[type=text], .pkTilfoejRække select{ min-height:48px; }
 .pkFarveValg{ width:48px; height:48px; }
-#piktogram .pkSwitch{ width:56px; height:34px; border-radius:17px; }
-#piktogram .pkSwitch::after{ width:28px; height:28px; }
-#piktogram .pkSwitch[aria-pressed="true"]::after{ left:25px; }
-#piktogram .pkSwitch::before{ inset:-10px -6px; }
+.pkSwitch{ width:56px; height:34px; border-radius:17px; }
+.pkSwitch::after{ width:28px; height:28px; }
+.pkSwitch[aria-pressed="true"]::after{ left:25px; }
+.pkSwitch::before{ inset:-10px -6px; }
 .pkValgKnapper{ display:flex; flex-direction:column; gap:10px; margin-top:6px; }
 .pkValgKnapper .pkKnap{ justify-content:center; width:100%; }
 @media (max-width:640px){
   #piktogram{ padding:12px; }
-  #piktogram .pkGitter{ grid-template-columns:repeat(2, 1fr); }
+  .pkGitter{ grid-template-columns:repeat(2, 1fr); }
   .pkOverlay{ align-items:flex-end; padding:0; }
   .pkDialog, .pkDialog.bred{ width:100%; border-radius:16px 16px 0 0; max-height:92vh; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
   .pkKnapRække .hoejre{ margin-left:0; width:100%; }
   .pkKnapRække .pkKnap{ flex:1; justify-content:center; }
   .pkTilfoejRække{ flex-wrap:wrap; }
   .pkTilfoejRække select{ max-width:none; flex:1; }
-  #piktogram .pkValgBillede{ width:calc(50% - 10px); }
-  #piktogram .pkSvarKnap{ min-height:72px; font-size:15px; }
-  #piktogram .pkJnmBillede{ width:72px; height:72px; }
+  .pkValgBillede{ width:calc(50% - 10px); }
+  .pkSvarKnap{ min-height:72px; font-size:15px; }
+  .pkJnmBillede{ width:72px; height:72px; }
+}
+
+/* ======================================================================
+   Nyt design (telefon først): bundmenu med ikoner, kategori-knapper,
+   3-kolonners billedgitter, runde guld-knapper og store kort.
+   ====================================================================== */
+
+.pkSeKnap{ min-height:44px; padding:0 14px; font-size:14px; }
+.pkIkon{ display:block; }
+
+/* Bundmenu */
+.pkNav{ gap:2px; }
+.pkNavKnap{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  min-height:60px; font-size:12px; font-weight:500; color:#a9bab6; background:transparent; border-radius:12px;
+}
+.pkNavKnap svg{ color:#a9bab6; }
+.pkNavKnap.aktiv{ background:transparent; color:#fff; font-weight:800; }
+.pkNavKnap.aktiv svg{ color:var(--guld); }
+
+/* Sektionstekster */
+.pkSektionTekst{ font-size:13px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--tekst-svag); margin:18px 0 8px; }
+.pkSektionTekst.lys{ color:rgba(255,255,255,.8); margin:0 0 10px; }
+
+/* Valg-banner på alle faner */
+.pkValgBanner{
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  background:#fff; border:2px solid var(--guld); border-radius:14px; padding:12px 14px; margin:0 0 14px; font-weight:700;
+}
+
+/* ---- I dag ---- */
+.pkNuKort{ background:var(--grøn); color:#fff; border-radius:20px; padding:16px; margin:0 0 6px; box-shadow:0 6px 18px rgba(30,57,55,.2); }
+.pkNuRække{ display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:transparent; color:#fff; padding:0; border-radius:14px; }
+.pkNuBillede{
+  width:104px; height:104px; flex:0 0 auto; border-radius:16px; background:#fff; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; color:var(--rød); font-size:13px; font-weight:700; text-align:center; padding:4px;
+}
+.pkNuBillede img{ width:100%; height:100%; object-fit:contain; }
+.pkNuTekst{ min-width:0; }
+.pkNuNavn{ font-size:26px; font-weight:800; line-height:1.15; overflow-wrap:anywhere; }
+.pkNuMeta{ font-size:15px; opacity:.85; margin-top:4px; }
+.pkMedNu{
+  display:flex; align-items:center; gap:10px; width:100%; min-height:52px; margin-top:14px; padding:8px 12px; text-align:left;
+  background:rgba(255,255,255,.15); color:#fff; border-radius:12px; font-size:15px; font-weight:600;
+}
+.pkMedFotoLille{ width:36px; height:36px; border-radius:50%; object-fit:cover; background:#e1e7e4; flex:0 0 auto; }
+.pkMedFotoLille.tom{ display:flex; align-items:center; justify-content:center; color:var(--mørk); font-weight:800; }
+.pkEfterKort{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:72px; padding:8px 12px; margin:0 0 8px; text-align:left;
+  background:#fff; border:1px solid #e1e7e4; border-radius:14px; color:var(--mørk);
+}
+.pkEfterKort.mangler{ border-color:#e8b9b9; background:#fdf3f3; }
+.pkEfterKort .pkPlanTid{ width:52px; font-size:15px; }
+.pkStorKnap{
+  display:flex; align-items:center; justify-content:center; width:100%; min-height:60px; margin:18px 0 6px; padding:0 16px;
+  background:var(--guld); color:var(--mørk); font-size:19px; font-weight:800; border-radius:16px; box-shadow:0 4px 12px rgba(216,155,43,.35);
+}
+.pkStorKnap:disabled{ opacity:.45; box-shadow:none; }
+.pkMere{ display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+
+/* ---- Billeder ---- */
+.pkChips{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; margin:0 -12px 6px; padding-left:12px; padding-right:12px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.pkChips::-webkit-scrollbar{ display:none; }
+.pkChip{
+  display:inline-flex; align-items:center; gap:8px; flex:0 0 auto; min-height:48px; padding:0 18px; border-radius:999px;
+  font-size:15px; font-weight:700; background:#fff; color:var(--mørk); border:1px solid #d1d9d6; white-space:nowrap;
+}
+.pkChip.aktiv{ background:var(--mørk); color:#fff; border-color:var(--mørk); }
+.pkChip.ny{ border-style:dashed; color:var(--tekst-svag); }
+.pkChip .pkPrik{ width:12px; height:12px; }
+.pkGitter{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.pkTile{
+  display:flex; flex-direction:column; gap:5px; padding:0; background:transparent; border-radius:14px; color:var(--mørk);
+  position:relative; text-align:center; min-width:0;
+}
+.pkTile .pkBillede{ border-radius:14px; position:relative; }
+.pkTile .pkNavn{ font-size:12px; font-weight:600; min-height:0; line-height:1.2; overflow-wrap:anywhere; }
+.pkTile.skjult .pkBillede, .pkTile.skjult .pkNavn{ opacity:.45; }
+.pkSkjultMaerke{ position:absolute; left:6px; bottom:6px; background:var(--mørk); color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; }
+.pkGitter.flyt .pkTile{ touch-action:none; user-select:none; -webkit-user-select:none; }
+.pkTile.valgt .pkBillede{ outline:4px solid var(--guld); }
+.pkTile.traekkes{ opacity:.6; transform:scale(1.05); z-index:5; }
+.pkTile.maal .pkBillede{ outline:4px dashed var(--grøn); }
+.pkFab{
+  position:fixed; right:18px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:1500; width:60px; height:60px; border-radius:50%;
+  background:var(--guld); color:var(--mørk); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(30,57,55,.35);
+}
+.pkFab:active{ filter:brightness(.92); }
+@media (min-width:760px){ .pkFab{ right:calc(50% - 360px); } }
+.pkSwitch{ width:56px; height:34px; border-radius:17px; background:#c9d1ce; position:relative; padding:0; flex:0 0 auto; }
+.pkSwitch::after{ content:''; position:absolute; top:3px; left:3px; width:28px; height:28px; border-radius:50%; background:#fff; }
+.pkSwitch[aria-pressed="true"]{ background:var(--grøn); }
+.pkSwitch[aria-pressed="true"]::after{ left:25px; }
+.pkVisesRække{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pkVisesRække label{ margin:0; }
+
+/* ---- Valg ---- */
+.pkValgSide{ background:#fff; border-radius:16px; padding:14px; border:1px solid #e1e7e4; }
+.pkVaelgBoks .pkValgStribe{ display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin:0 0 12px; min-height:0; }
+.pkVaelgBoks .pkValgStribe .pkVaelgFelt{ font-size:15px; padding:8px; }
+.pkVaelgBoks .pkVaelgGitter{ max-height:300px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.pkVaelgBoks input[type=search]{ width:100%; min-height:48px; margin-bottom:10px; }
+.pkVaelgBoks .pkVaelgGitter{ grid-template-columns:repeat(3, 1fr); }
+.pkVaelgFelt{ min-height:48px; }
+.pkFastRække{ display:flex; gap:8px; align-items:stretch; margin:0 0 8px; }
+.pkFastKnap{
+  flex:1; min-width:0; display:flex; align-items:center; gap:12px; min-height:72px; padding:8px 12px; text-align:left;
+  background:#fff; border:2px solid var(--mørk); border-radius:14px; color:var(--mørk);
+}
+.pkFastKnap:active{ background:#eef1ee; }
+.pkMiniStribe{ display:flex; gap:6px; flex:0 0 auto; }
+.pkMiniStribe .pkAktBillede{ width:44px; height:44px; }
+.pkBred{ width:100%; justify-content:center; }
+.pkJnmKort{ margin-top:18px; }
+
+/* ---- Noter ---- */
+.pkNoteKort{ background:#fff; border:1px solid #e1e7e4; border-radius:14px; padding:12px 14px; margin:0 0 8px; }
+.pkNoteDato{ font-size:13px; color:var(--tekst-svag); font-weight:700; margin-bottom:4px; }
+.pkNoteTekst{ font-size:16px; line-height:1.35; }
+
+@media (max-width:640px){
+  .pkNuNavn{ font-size:22px; }
+  .pkNuBillede{ width:88px; height:88px; }
 }
