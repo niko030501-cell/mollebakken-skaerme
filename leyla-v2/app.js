@@ -113,10 +113,12 @@ async function hent(){
     tegn();
     return;
   }
+  // Tegn kun om, hvis noget er ændret (eller vi var offline), så hyppig hentning ikke forstyrrer et tryk
+  var aendret = S.offline || !S.data || JSON.stringify(S.data) !== JSON.stringify(res.data);
   S.offline = false;
   S.data = res.data;
   gemCache(res.data);
-  tegn();
+  if(aendret) tegn();
   sendKoe();
 }
 
@@ -726,7 +728,7 @@ window.addEventListener('orientationchange', function(){ setTimeout(tilpasGitter
 window.addEventListener('online', hent);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) hent(); });
 setInterval(function(){ if(!document.hidden) opdaterNu(); }, 15000);
-setInterval(function(){ if(!document.hidden) hent(); }, 60000);
+setInterval(function(){ if(!document.hidden) hent(); }, 10000);
 setInterval(hentAktivt, 4000);
 if('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = function(){ /* stemmer indlæst */ };
 
