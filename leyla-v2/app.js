@@ -421,22 +421,32 @@ function tilpasGitter(){
   var cs = getComputedStyle(h);
   var B = h.clientWidth - parseFloat(cs.paddingRight || 0);
   var H = h.clientHeight;
-  var maks = Math.min(150, Math.floor((B - gap * (KOLONNER - 1)) / KOLONNER));
-  var s = maks;
-  for(; s > 44; s -= 2){
-    // felterne er kvadrater, men bredden er fastlagt af gitteret; vi regner højden ud fra s
-    var total = 0;
-    kats.forEach(function(k){
-      total += hovedH + Math.ceil(k.piktogrammer.length / KOLONNER) * (s + gap) + katGap;
-    });
-    if(total <= H) break;
+  var bedsteS = 0, bedsteK = 3;
+  for(var kol = 3; kol <= 10; kol++){
+    var maks = Math.min(220, Math.floor((B - gap * (kol - 1)) / kol));
+    var s = maks;
+    for(; s > 44; s -= 2){
+      // felterne er kvadrater; højden regnes ud fra s og antal kolonner
+      var total = 0;
+      kats.forEach(function(k){
+        total += hovedH + Math.ceil(k.piktogrammer.length / kol) * (s + gap) + katGap;
+      });
+      if(total <= H) break;
+    }
+    if(s < 44) s = 44;
+    // størst felt vinder; ved lighed beholdes det laveste antal kolonner
+    if(s > bedsteS){ bedsteS = s; bedsteK = kol; }
   }
+  var s = bedsteS;
   h.style.setProperty('--gap', gap + 'px');
   h.style.setProperty('--hovedh', hovedH + 'px');
   h.style.setProperty('--katgap', katGap + 'px');
-  // Gitterets bredde sættes, så 8 kolonner giver felter på netop størrelse s
-  var gitterB = s * KOLONNER + gap * (KOLONNER - 1);
-  h.querySelectorAll('.gitter').forEach(function(g){ g.style.width = gitterB + 'px'; });
+  // Gitterets bredde og kolonner sættes, så felterne får netop størrelse s
+  var gitterB = s * bedsteK + gap * (bedsteK - 1);
+  h.querySelectorAll('.gitter').forEach(function(g){
+    g.style.width = gitterB + 'px';
+    g.style.gridTemplateColumns = 'repeat(' + bedsteK + ', 1fr)';
+  });
 }
 
 // ---------- Fuld skærm ----------
