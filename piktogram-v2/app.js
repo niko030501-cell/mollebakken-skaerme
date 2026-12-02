@@ -1,22 +1,62 @@
 // ==================================================================
-// PIKTOGRAMMER — admin til beboerens iPad (leyla-v2)
+// PIKTOGRAMMER — selvstændig app til Leylas piktogram-app (leyla-v2)
 // ==================================================================
-// Del 2: fanen Billeder (billeder, kategorier) og kobling til ugeplanen.
-// Fanerne I dag, Valg og Noter kommer i næste dele.
+// Billeder, kategorier, Nu/Bagefter (dagsplan), Valg og Noter. Tidligere en fane i
+// Møllebakken-appen; logikken er flyttet hertil og virker ens.
 //
 // Al adgang går gennem personale_pik_*-funktionerne (shared/piktogram-admin-schema.sql)
-// og bruger samme personale-login som Beboerapp (token gemt i trToken).
+// og bruger samme personale-login som Beboerapp (token gemt som før i localStorage).
 // Alt tekst sættes med textContent / DOM-metoder (ingen HTML-strenge med brugerinput).
 //
-// Alt er pr. beboer: skift PK_BEBOER_ID/PK_BEBOER_NAVN, hvis siden senere flyttes under Beboer.
+// Alt er pr. beboer: skift PK_BEBOER_ID/PK_BEBOER_NAVN, hvis siden senere skal bruges til en anden.
+
+const SUPABASE_URL = 'https://lumxvqhlmokspqnazhso.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx1bXh2cWhsbW9rc3BxbmF6aHNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwMzc3NTMsImV4cCI6MjA5OTYxMzc1M30.WvVrbqZWaY1V-6sC4XwoYDOciBULeCxcnxvB7TlAMno';
 
 const PK_BEBOER_ID = '0bd80a40-4dd9-4567-bc5b-b0f510620aea';   // beboere.id for Leyla
 const PK_BEBOER_NAVN = 'Leyla';
 const PK_BILLEDE_URL = SUPABASE_URL + '/storage/v1/object/public/piktogram-billeder/';
 const PK_FARVER = ['#5FA090', '#5B7FA6', '#6B6EA6', '#9B72B0', '#C15C6B', '#C97B4A', '#D4A03C', '#7C8C5C', '#8C6A5B', '#6B7B86'];
 const PK_MAKS_PX = 500;
+const TR_TOKEN_NOEGLE = 'tr_personale_token';   // samme nøgle som Møllebakken-appen, så login deles
+
+let sb = null;
+try {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch (e) {
+  console.error('Kunne ikke oprette Supabase-klient:', e);
+}
+
+let trToken = null;
+
+function trLaesToken(){
+  try { return localStorage.getItem(TR_TOKEN_NOEGLE); } catch(e){ return null; }
+}
+
+function trGemToken(t){
+  trToken = t || null;
+  try {
+    if(t) localStorage.setItem(TR_TOKEN_NOEGLE, t); else localStorage.removeItem(TR_TOKEN_NOEGLE);
+  } catch(e){ /* ignorer */ }
+}
 
 let pk = { fane: 'billeder', visning: 'billeder', data: null, valg: null, noter: null, soeg: '', fejl: '', traekId: null };
+
+let pkToastTimer = null;
+function pkToast(tekst){
+  let t = document.getElementById('pkToast');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'pkToast';
+    t.className = 'pkToast';
+    t.setAttribute('role', 'status');
+    document.body.appendChild(t);
+  }
+  t.textContent = tekst;
+  t.classList.add('vis');
+  clearTimeout(pkToastTimer);
+  pkToastTimer = setTimeout(() => t.classList.remove('vis'), 2600);
+}
 
 // ---------- Hjælpere ----------
 
@@ -43,10 +83,6 @@ function pkBilledeEl(sti, alt){
   img.loading = 'lazy';
   img.draggable = false;
   return img;
-}
-
-function pkToast(tekst){
-  if(typeof visToast === 'function') visToast(tekst); else console.log(tekst);
 }
 
 // Kalder en personale_pik_*-funktion. Returnerer {data} eller {fejl}.
@@ -116,6 +152,33 @@ async function pkSletFil(sti){
   if(!sti || !trToken) return;
   try { await sb.functions.invoke('piktogram-billede', { body: { action: 'slet', token: trToken, sti } }); }
   catch(e){ console.error('Kunne ikke slette fil:', e); }
+}
+
+// Lader personalen vælge mellem kamera og billedbiblioteket. Filvælgerne ligger i dialogen,
+// og dialogen lukkes først, når der er valgt en fil (ellers forsvinder valget på iPhone).
+function pkVaelgBillede(flere, videre){
+  pkDialog('Tilføj billede', (boks, luk) => {
+    function lav(capture){
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+      if(capture) inp.setAttribute('capture', 'environment'); else inp.multiple = !!flere;
+      inp.addEventListener('change', () => {
+        const filer = inp.files ? Array.from(inp.files) : [];
+        if(!filer.length) return;
+        luk();
+        videre(filer);
+      });
+      boks.appendChild(inp);
+      return inp;
+    }
+    const kamera = lav(true);
+    const bibliotek = lav(false);
+    const rk = pkEl('div', 'pkValgKnapper');
+    rk.appendChild(pkKnap('Tag billede', 'primaer', () => kamera.click()));
+    rk.appendChild(pkKnap('Vælg fra billeder', '', () => bibliotek.click()));
+    rk.appendChild(pkKnap('Annuller', '', luk));
+    boks.appendChild(rk);
+  });
 }
 
 // ---------- Dialoger ----------
@@ -213,6 +276,8 @@ async function pkLogind(){
   pkHent();
 }
 
+const PK_FANER = [['billeder', 'Billeder'], ['idag', 'Nu/Bagefter'], ['valg', 'Valg'], ['noter', 'Noter']];
+
 function pkTegn(){
   const rod = document.getElementById('pkRod');
   if(!rod) return;
@@ -221,11 +286,20 @@ function pkTegn(){
 
   const hoved = pkEl('header', 'sidehoved');
   const titelDiv = pkEl('div');
-  titelDiv.appendChild(pkEl('h2', 'sidehovedTitel', 'Piktogrammer'));
+  titelDiv.appendChild(pkEl('h1', 'sidehovedTitel', 'Piktogrammer'));
   titelDiv.appendChild(pkEl('p', 'sidehovedSub', 'Billeder og ugeplan til ' + PK_BEBOER_NAVN));
   hoved.appendChild(titelDiv);
-  if(trToken && pk.data) hoved.appendChild(pkKnap('Se som ' + PK_BEBOER_NAVN, 'primaer', pkSeSom));
+  if(trToken && pk.data){
+    const knapper = pkEl('div', 'pkHovedKnapper');
+    knapper.appendChild(pkKnap('Se som ' + PK_BEBOER_NAVN, 'primaer', pkSeSom));
+    knapper.appendChild(pkKnap('Log ud', '', () => { trGemToken(null); pk.data = null; pk.valg = null; pk.fejl = ''; pkTegn(); }));
+    hoved.appendChild(knapper);
+  }
   rod.appendChild(hoved);
+
+  const nav = document.getElementById('pkNav');
+  nav.textContent = '';
+  nav.hidden = !(trToken && pk.data);
 
   if(!trToken){
     const kort = pkEl('div', 'kort');
@@ -249,14 +323,13 @@ function pkTegn(){
     return;
   }
 
-  const faner = pkEl('div', 'pkFaner');
-  [['billeder', 'Billeder'], ['idag', 'I dag'], ['valg', 'Valg'], ['noter', 'Noter']].forEach(([id, navn]) => {
-    const f = pkEl('button', 'pkFane' + (pk.fane === id ? ' aktiv' : ''), navn);
+  PK_FANER.forEach(([id, navn]) => {
+    const f = pkEl('button', 'pkNavKnap' + (pk.fane === id ? ' aktiv' : ''), navn);
     f.type = 'button';
-    f.addEventListener('click', () => { pk.fane = id; pkTegn(); });
-    faner.appendChild(f);
+    if(pk.fane === id) f.setAttribute('aria-current', 'page');
+    f.addEventListener('click', () => { pk.fane = id; pkTegn(); window.scrollTo(0, 0); });
+    nav.appendChild(f);
   });
-  rod.appendChild(faner);
 
   // Er et valg i gang, så husk personalen på det, uanset hvilken fane der er åben
   if(pk.valg && pk.valg.aktivt && pk.fane !== 'valg'){
@@ -273,6 +346,7 @@ function pkTegn(){
 
   window.scrollTo(0, scrollY);
 }
+
 
 // ---------- Fanen Billeder ----------
 
@@ -313,18 +387,14 @@ function pkTegnAlleBilleder(rod){
     pk.soeg = soeg.value;
     const pos = soeg.selectionStart;
     pkTegn();
-    const ny = document.querySelector('#piktogram .pkSoeg');
+    const ny = document.querySelector('.pkSoeg');
     if(ny){ ny.focus(); try { ny.setSelectionRange(pos, pos); } catch(e){ /* ignorer */ } }
   });
   vt.appendChild(soeg);
 
-  const fil = document.createElement('input');
-  fil.type = 'file'; fil.accept = 'image/*'; fil.multiple = true; fil.hidden = true;
-  fil.addEventListener('change', () => { if(fil.files && fil.files.length) pkTilfoej(Array.from(fil.files)); fil.value = ''; });
-  vt.appendChild(fil);
   vt.appendChild(pkKnap('+ Tilføj', 'primaer', () => {
     if(!d.kategorier.length){ pkToast('Opret først en kategori.'); return; }
-    fil.click();
+    pkVaelgBillede(true, filer => pkTilfoej(filer));
   }));
   vt.appendChild(pkKnap('Ny kategori', '', () => pkRedigerKategori(null)));
   rod.appendChild(vt);
@@ -532,14 +602,12 @@ function pkRedigerBillede(p){
     tegnBillede();
     boks.appendChild(visning);
 
-    const fil = document.createElement('input');
-    fil.type = 'file'; fil.accept = 'image/*'; fil.hidden = true;
     const status = pkEl('div', 'pkFejl');
-    fil.addEventListener('change', async () => {
-      if(!fil.files || !fil.files[0]) return;
+    async function nyFil(filer){
+      if(!filer || !filer[0]) return;
       status.textContent = '';
       try {
-        const blob = await pkSkaler(fil.files[0]);
+        const blob = await pkSkaler(filer[0]);
         if(nySti) await pkSletFil(nySti);
         nySti = await pkUpload(blob);
         if(nyPreview) URL.revokeObjectURL(nyPreview);
@@ -547,10 +615,8 @@ function pkRedigerBillede(p){
         tegnBillede();
         gem.disabled = false;
       } catch(e){ status.textContent = e.message || 'Billedet kunne ikke uploades.'; }
-      fil.value = '';
-    });
-    boks.appendChild(fil);
-    const skift = pkKnap('Skift billede', '', () => fil.click());
+    }
+    const skift = pkKnap('Skift billede', '', () => pkVaelgBillede(false, nyFil));
     boks.appendChild(pkEl('div', 'pkFeltRække')).appendChild(skift);
 
     const navn = document.createElement('input');
@@ -1037,7 +1103,7 @@ function pkMedTid(m, v){
 
 // Statussen ("Vises nu" / "Fra 14.00") følger klokken, mens fanen er åben og ingen dialog er oppe
 setInterval(() => {
-  if(typeof aktuelSide !== 'undefined' && aktuelSide === 'piktogram' && pk.fane === 'idag' && pk.data &&
+  if(pk.fane === 'idag' && pk.data &&
      !document.hidden && !document.querySelector('.pkOverlay') && !document.querySelector('.pkSe')){
     pkTegn();
   }
@@ -1406,10 +1472,26 @@ function pkTegnNoter(rod){
 
 // Mens fanen Valg er åben, følger den med i, hvad beboeren trykker på (og om et valg er åbnet på iPad'en)
 setInterval(async () => {
-  if(typeof aktuelSide === 'undefined' || aktuelSide !== 'piktogram' || pk.fane !== 'valg' || !pk.data || document.hidden) return;
+  if(pk.fane !== 'valg' || !pk.data || document.hidden) return;
   if(document.querySelector('.pkOverlay') || document.querySelector('.pkSe')) return;
   const res = await pkKald('personale_pik_valg_hent');
   if(res.fejl) return;
   const nyt = JSON.stringify(res.data), gammelt = JSON.stringify(pk.valg || {});
   if(nyt !== gammelt && !document.querySelector('.pkOverlay')){ pk.valg = res.data; pkTegn(); }
 }, 3000);
+
+// ---------- Start ----------
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(e => console.error('Kunne ikke registrere service worker:', e));
+  });
+}
+
+if(!sb){
+  const rod = document.getElementById('pkRod');
+  rod.textContent = '';
+  rod.appendChild(pkEl('div', 'pkFejl', 'Kunne ikke oprette forbindelse til databasen. Prøv at genindlæse siden.'));
+} else {
+  pkVis();
+}

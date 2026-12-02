@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piktogrammer</title>
+<meta name="theme-color" content="#1e3937">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Piktogrammer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="piktogram">
+  <div id="pkRod"><div class="loading">Henter …</div></div>
+</main>
+<nav id="pkNav" class="pkNav" aria-label="Faner" hidden></nav>
+<noscript>Appen kræver JavaScript.</noscript>
+<script src="supabase-js.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

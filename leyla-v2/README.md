@@ -1,9 +1,9 @@
-# Leylas iPad og piktogram-admin
+# Leylas iPad og Piktogrammer-appen
 
 Det her er en kort vejledning til personalet. Der er to dele:
 
 1. **Leylas visning** (mappen `leyla-v2`): kun til at se og trykke på hendes egen iPad.
-2. **Admin** i Møllebakken-appen (menupunktet **Piktogrammer**): her styrer personalet alt.
+2. **Piktogrammer-appen** (mappen `piktogram-v2`, på forsiden under **Piktogrammer**): her styrer personalet alt. Den er lavet til telefon, men virker også på computer.
 
 ---
 
@@ -34,19 +34,19 @@ Hvis personalet skal lukke et valg direkte på iPad'en: tryk på knappen **Luk v
 
 ## Del 2: Sådan bruges admin
 
-Åbn Møllebakken-appen og tryk på **Piktogrammer**. Første gang skal du skrive personalekoden (den samme som under Beboerapp). Knappen **Se som Leyla** viser hendes forside.
+Åbn Piktogrammer-appen (samme adresse som de andre apps, men med `/piktogram-v2/` til sidst, eller via **Piktogrammer** på forsiden). Den kan lægges på telefonens hjemmeskærm. Første gang skal du skrive personalekoden (den samme som under Beboerapp). Knappen **Se som Leyla** viser hendes forside.
 
 ### Fanen Billeder
 
 - Øverst står, hvor mange billeder der vises for Leyla, fx "24 af 27 billeder vises".
 - **Kontakten** ved hvert billede slår det til eller fra for Leyla. Skjulte billeder slettes ikke.
-- **+ Tilføj**: vælg flere billedfiler på én gang. Navnet foreslås ud fra filnavnet (`toilet.png` bliver "Toilet"). Ret navn, vælg kategori og tryk Gem. Billederne skaleres ned og gemmes automatisk.
+- **+ Tilføj**: vælg **Tag billede** (kamera) eller **Vælg fra billeder** (flere på én gang). Navnet foreslås ud fra filnavnet (`toilet.png` bliver "Toilet"). Ret navn, vælg kategori og tryk Gem. Billederne skaleres ned og gemmes automatisk.
 - Tryk på et billede for at **omdøbe, skifte billede, flytte kategori, ændre placering eller slette**. Sletning skal bekræftes.
-- Du kan også **trække** billederne for at ændre rækkefølgen.
+- Du kan også **trække** billederne for at ændre rækkefølgen (på computer). På telefon bruges pilene under "Placering i kategorien".
 - **Ny kategori** og **Rediger** ved hver kategori: navn, farve og sletning. Farven bruges ens overalt, så Leyla kan genkende kategorien.
 - **Ugeplanens aktiviteter**: her kobler du en aktivitet (fx "På wc") til et billede (fx "Toilet") eller til et fast valg (fx "Tilbydes aktivitet" → "Gåtur eller cykeltur"). Det gøres **én gang** og gælder alle dage, også hvis ugeplanen ændres. Aktiviteter uden billede er markeret rødt og vises som tomme i Nu-kortet. Det er bedre end et forkert billede.
 
-### Fanen I dag
+### Fanen Nu/Bagefter
 
 - **Med Leyla i dag:** tryk **Vælg dig fra dagens vagtplan**, find dit navn og vælg tidsrummet, du er på Leyla, fx 08.00–14.00. Navn og foto hentes fra vagtplanen. Typisk er der to personer i løbet af dagen.
 - Leyla ser kun den, der er på hende **lige nu**. I admin står der **Vises nu** eller **Fra 14.00**.

@@ -4,7 +4,7 @@
 // fra cache. Data (Supabase-kald) caches ALDRIG — de skal altid være friske,
 // så beskeder/dagsplaner osv. aldrig viser forældet information.
 
-const CACHE_NAVN = 'mollebakken-app-v24';
+const CACHE_NAVN = 'mollebakken-app-v25';
 const APP_SKAL = [
   './',
   './index.html',
@@ -17,8 +17,6 @@ const APP_SKAL = [
   '../shared/moededag.js',
   './supabase-js.min.js',
   './manifest.json',
-  './piktogram-admin.js',
-  './piktogram-admin.css',
   './icon-192.png',
   './icon-512.png',
 ];

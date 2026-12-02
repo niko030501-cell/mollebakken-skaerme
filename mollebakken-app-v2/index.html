@@ -19,7 +19,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="../shared/tokens.css">
-<link rel="stylesheet" href="piktogram-admin.css">
 <link rel="stylesheet" href="kostplan.css">
 
 <style>
@@ -1801,11 +1800,6 @@
     <div id="trIndhold"><div class="loading">Henter …</div></div>
   </div>
 
-  <!-- ============ PIKTOGRAMMER (admin til beboerens iPad) ============ -->
-  <div id="piktogram" class="side">
-    <div id="pkRod"><div class="loading">Henter …</div></div>
-  </div>
-
   <!-- ============ ADMIN: forside ============ -->
   <div id="adminForside" class="side">
     <header class="foHoved">
@@ -1985,6 +1979,40 @@ function visToast(tekst, varighed){
   setTimeout(() => toast.classList.remove('vis'), varighed || 2200);
 }
 
+// Bekræftelsesdialog (ja/nej) til sletning. Returnerer et løfte med true/false.
+function bekraeftDialog(titel, tekst, knapTekst){
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(22,33,31,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const boks = document.createElement('div');
+    boks.setAttribute('role', 'dialog');
+    boks.setAttribute('aria-modal', 'true');
+    boks.style.cssText = 'background:#fff;border-radius:16px;width:min(420px,100%);padding:20px;color:var(--mørk);';
+    const h = document.createElement('h3');
+    h.style.margin = '0 0 10px';
+    h.textContent = titel;
+    const p = document.createElement('p');
+    p.style.margin = '0 0 18px';
+    p.textContent = tekst;
+    const rk = document.createElement('div');
+    rk.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
+    const afslut = (v) => { document.removeEventListener('keydown', esc); overlay.remove(); resolve(v); };
+    const esc = (e) => { if(e.key === 'Escape') afslut(false); };
+    const nej = document.createElement('button');
+    nej.type = 'button'; nej.className = 'knap'; nej.textContent = 'Annuller';
+    nej.addEventListener('click', () => afslut(false));
+    const ja = document.createElement('button');
+    ja.type = 'button'; ja.className = 'knap knapFare'; ja.textContent = knapTekst || 'Slet';
+    ja.addEventListener('click', () => afslut(true));
+    rk.appendChild(nej); rk.appendChild(ja);
+    boks.appendChild(h); boks.appendChild(p); boks.appendChild(rk);
+    overlay.appendChild(boks);
+    overlay.addEventListener('click', (e) => { if(e.target === overlay) afslut(false); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(overlay);
+  });
+}
+
 function escapeHtml(str){
   const d = document.createElement('div');
   d.textContent = str == null ? '' : str;
@@ -2077,8 +2105,7 @@ const NAV_PUNKTER = [
   { id: 'paragraf104',    side: 'paragraf104',    ikon: 'p104',       titel: '§104',            fane: 'paragraf104' },
   { id: 'personalemoede', side: 'personalemoede', ikon: 'pmoede',     titel: 'Personalemøde',   fane: 'personalemoede' },
   { id: 'traening',       side: 'traening',       ikon: 'aktivitet',  titel: 'Beboerapp',       fane: 'traening' },
-  { id: 'skaerm',         side: 'skaerm',         ikon: 'skaerm',     titel: 'Beboerskærm',     fane: 'skaerm' },
-  { id: 'piktogram',      side: 'piktogram',      ikon: 'farver',     titel: 'Piktogrammer',    fane: 'piktogram' }
+  { id: 'skaerm',         side: 'skaerm',         ikon: 'skaerm',     titel: 'Beboerskærm',     fane: 'skaerm' }
 ];
 const NAV_MODE_VÆLGER = { opgaver: 'opgaverMode', program: 'programMode' };
 
@@ -2299,7 +2326,6 @@ function visSide(side){
   if(side === 'personalemoede') visMoedeMode();
   if(side === 'traening') trVis(); else trStop();
   if(side === 'skaerm') visSkaerm();
-  if(side === 'piktogram') pkVis();
   if(side === 'moededag') mdVis();
 }
 
@@ -2612,7 +2638,7 @@ const FO_STORE = [
 ];
 
 const FO_GRUPPER = [
-  { titel: 'Beboere',        farve: 'beboere',   punkter: ['sammenMed', 'la2', 'piktogram', 'paragraf104'] },
+  { titel: 'Beboere',        farve: 'beboere',   punkter: ['sammenMed', 'la2', 'paragraf104'] },
   { titel: 'Personale',      farve: 'personale', punkter: ['personalemoede'] },
   { titel: 'Skærme og apps', farve: 'skaerme',   punkter: ['traening', 'skaerm'] }
 ];
@@ -4077,7 +4103,7 @@ async function dpSlet(hel){
   let slettet = false;
   let fejlede = false;
   try{
-    const ja = await pkBekraeft(
+    const ja = await bekraeftDialog(
       hel ? 'Slet hele ugen?' : 'Slet ' + dag.toLowerCase() + '?',
       hel ? 'Slet hele ugen for ' + beboer + '? Det kan ikke fortrydes.'
           : 'Slet ' + dag.toLowerCase() + ' for ' + beboer + '? Det kan ikke fortrydes.',
@@ -8399,7 +8425,6 @@ if('serviceWorker' in navigator){
 
 </script>
 
-<script src="piktogram-admin.js"></script>
 <script src="kostplan.js"></script>
 </body>
 </html>
