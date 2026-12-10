@@ -1445,14 +1445,21 @@ function aabnKalenderStor(url, titel, aar, md){
   var img = document.createElement('img');
   img.crossOrigin = 'anonymous';
   img.alt = titel;
-  img.src = url;
+  // Billedet ligger i en boks, så prikkerne kan placeres oven på det
+  var boks = lav('div', 'kalStorBoks');
+  boks.appendChild(img);
   if(aar != null){
+    img.addEventListener('load', function(){
+      var gitter = kalGitter(img, url, aar, md);
+      if(gitter) kalTegnPrikker(boks, gitter, aar, md);
+    });
     img.addEventListener('click', function(e){
       var plakater = kalPlakaterVedTryk(img, url, aar, md, e);
       if(plakater.length) aabnPlakater(plakater);
     });
   }
-  rul.appendChild(img);
+  img.src = url;
+  rul.appendChild(boks);
   lag.appendChild(rul);
 
   document.body.appendChild(lag);

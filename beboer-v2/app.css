@@ -700,3 +700,10 @@ body.kalAaben{ overflow:hidden; }
 @media (orientation: landscape){
   .plakatRul img{ width:auto; }
 }
+.kalStorBoks{ position:relative; width:200vw; }
+.kalStorBoks img{ width:100%; }
+.kalStorBoks .kalPrik{ width:18px; height:18px; margin:6px 0 0 -24px; }
+@media (orientation: landscape){
+  .kalStorBoks{ width:140vw; }
+  .kalStorBoks img{ width:100%; }
+}
