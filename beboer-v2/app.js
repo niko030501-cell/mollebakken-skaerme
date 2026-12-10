@@ -481,7 +481,7 @@ async function hentAlt(){
       rpc('beboer_synlighed', { p_token: S.token }),
       rpc('beboer_kost_hent', { p_token: S.token }),
       sb.from('aktivitet_plakater').select('titel,dato,storage_path,hentet_at')
-        .gte('dato', aktPeriode(nu).fra).lte('dato', aktPeriode(nu).til).eq('aktiv', true)
+        .gte('dato', aktHentPeriode(nu).fra).lte('dato', aktHentPeriode(nu).til).eq('aktiv', true)
         .order('dato').order('titel'),
       sb.from('aktiviteter').select('dag,aktivitet,uge_start,sted,tid')
         .in('uge_start', aktUgeStarter(nu))
@@ -921,6 +921,17 @@ function aktPeriode(nu){
   return { fra: datoISO(fra), til: datoISO(til) };
 }
 
+// Plakater hentes for hele den viste kalender (denne og næste måned, inkl. ugerne
+// rundt om) og mindst 4 uger frem, så både kalenderen og listen har dem.
+function aktHentPeriode(nu){
+  var fra = kalUgeStart(nu.getFullYear(), nu.getMonth());
+  var naeste = new Date(nu.getFullYear(), nu.getMonth() + 1, 1);
+  var slut = kalUgeStart(naeste.getFullYear(), naeste.getMonth());
+  slut.setDate(slut.getDate() + 7 * kalAntalUger(naeste.getFullYear(), naeste.getMonth()) - 1);
+  var til = aktPeriode(nu).til;
+  return { fra: datoISO(fra), til: datoISO(slut) > til ? datoISO(slut) : til };
+}
+
 // Mandage (YYYY-MM-DD) for alle uger, perioden rører
 function aktUgeStarter(nu){
   var d = lokalDag(nu);
@@ -1071,7 +1082,7 @@ function tegnAktiviteter(side){
       });
       img.src = p.url;
       knap.appendChild(img);
-      knap.addEventListener('click', function(){ aabnKalenderStor(p.url, p.titel); });
+      knap.addEventListener('click', function(){ aabnPlakater([p]); });
       sek.appendChild(knap);
     });
     d.tekst.forEach(function(t){
@@ -1162,21 +1173,250 @@ function tegnKalender(side){
   var titel = r.titel || ('Kalender ' + stortM(MAANEDER[md]) + ' ' + aar);
   var knap = lav('button', 'kalBillede');
   knap.type = 'button';
-  knap.setAttribute('aria-label', 'Se kalenderen større');
+  knap.setAttribute('aria-label', 'Kalender. Tryk på en dag for at se plakaten, eller et andet sted for at se kalenderen større.');
   var img = document.createElement('img');
   img.crossOrigin = 'anonymous';
   img.alt = titel;
-  img.src = url;
   knap.appendChild(img);
-  knap.addEventListener('click', function(){ aabnKalenderStor(url, titel); });
+  // Små prikker på de dage, der har en plakat (kun når tabellen kan findes i billedet)
+  img.addEventListener('load', function(){
+    var gitter = kalGitter(img, url, aar, md);
+    if(gitter) kalTegnPrikker(knap, gitter, aar, md);
+  });
+  img.src = url;
+  knap.addEventListener('click', function(e){
+    var plakater = kalPlakaterVedTryk(img, url, aar, md, e);
+    if(plakater.length) aabnPlakater(plakater);
+    else aabnKalenderStor(url, titel, aar, md);
+  });
   side.appendChild(knap);
-  side.appendChild(lav('p', 'kalHint', 'Tryk på kalenderen for at se den større'));
+  side.appendChild(lav('p', 'kalHint', 'Tryk på en dag for at se plakaten. Dage med plakat har en prik.'));
+}
+
+// ---------- Tryk på en dag i kalenderen ----------
+// Kalenderen er et billede fra Canva. Tabellens linjer findes i billedet (lyse celler,
+// tynde mørke streger). Første række er ugedagene, og hver række derefter er en uge,
+// der starter mandagen i ugen med den 1. Findes tabellen ikke, virker trykket som før
+// (kalenderen åbner større).
+
+var kalGitterCache = {};
+
+function kalUgeStart(aar, md){
+  var d = new Date(aar, md, 1);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
+function kalAntalUger(aar, md){
+  var start = kalUgeStart(aar, md);
+  var sidste = new Date(aar, md + 1, 0);
+  return Math.round((lokalDag(sidste) - start) / 86400000 / 7 + 0.5) || 1;
+}
+
+function kalGitter(img, url, aar, md){
+  var noegle = url + '|' + aar + '-' + md;
+  if(kalGitterCache.hasOwnProperty(noegle)) return kalGitterCache[noegle];
+  var g = null;
+  try { g = kalFindGitter(img, kalAntalUger(aar, md)); } catch(e){ g = null; }
+  kalGitterCache[noegle] = g;
+  return g;
+}
+
+// Finder tabellens linjer. Returnerer { kol: 8 x-værdier, top: uger+1 y-værdier, w, h }
+// i billedets egne pixels, eller null.
+function kalFindGitter(img, uger){
+  var W0 = img.naturalWidth, H0 = img.naturalHeight;
+  if(!W0 || !H0) return null;
+  var sk = Math.min(1, 1400 / W0);
+  var w = Math.round(W0 * sk), h = Math.round(H0 * sk);
+  var cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  var cx = cv.getContext('2d', { willReadFrequently: true });
+  var px;
+  try { cx.drawImage(img, 0, 0, w, h); px = cx.getImageData(0, 0, w, h).data; } catch(e){ return null; }
+  var lum = new Float32Array(w * h);
+  for(var i = 0; i < w * h; i++) lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  var d = Math.max(2, Math.round(w / 400));
+  function L(x, y){ return lum[y * w + x]; }
+  // Et pixel er en del af en tynd linje, hvis det er mørkere end begge naboer på tværs, og naboerne er lyse
+  function linjeH(x, y){
+    if(y - d < 0 || y + d >= h) return false;
+    var a = L(x, y - d), b = L(x, y + d), c = L(x, y);
+    return a > 170 && b > 170 && c < Math.min(a, b) - 22;
+  }
+  function linjeV(x, y){
+    if(x - d < 0 || x + d >= w) return false;
+    var a = L(x - d, y), b = L(x + d, y), c = L(x, y);
+    return a > 170 && b > 170 && c < Math.min(a, b) - 22;
+  }
+  function laengsteLoeb(n, test){
+    var bedst = 0, loeb = 0, hul = 0;
+    for(var k = 0; k < n; k++){
+      if(test(k)){ loeb += 1 + hul; hul = 0; if(loeb > bedst) bedst = loeb; }
+      else if(loeb > 0 && hul < 3){ hul++; }
+      else { loeb = 0; hul = 0; }
+    }
+    return bedst;
+  }
+  function kandidater(antal, laengde, test, minAndel){
+    var ud = [];
+    for(var q = 0; q < antal; q++){
+      if(laengsteLoeb(laengde, function(k){ return test(q, k); }) >= minAndel * laengde) ud.push(q);
+    }
+    var samlet = [], start = null, forrige = null;
+    ud.forEach(function(v){
+      if(start === null){ start = v; forrige = v; return; }
+      if(v - forrige <= d + 1){ forrige = v; return; }
+      samlet.push((start + forrige) / 2); start = v; forrige = v;
+    });
+    if(start !== null) samlet.push((start + forrige) / 2);
+    return samlet;
+  }
+  var vs = kandidater(w, h, function(x, y){ return linjeV(x, y); }, 0.25);
+  var hs = kandidater(h, w, function(y, x){ return linjeH(x, y); }, 0.08);
+
+  // Kolonner: længste kæde af lodrette linjer med samme afstand
+  var bedstK = null;
+  for(var i0 = 0; i0 < vs.length; i0++){
+    for(var i1 = i0 + 1; i1 < vs.length; i1++){
+      var s = vs[i1] - vs[i0];
+      if(s < w / 14 || s > w / 5) continue;
+      var kaede = [vs[i0], vs[i1]], sidst = vs[i1];
+      for(var j = i1 + 1; j < vs.length; j++){
+        if(Math.abs(vs[j] - sidst - s) <= s * 0.08){ kaede.push(vs[j]); sidst = vs[j]; }
+        else if(vs[j] - sidst > s * 1.1) break;
+      }
+      if(!bedstK || kaede.length > bedstK.length) bedstK = kaede;
+    }
+  }
+  if(!bedstK || bedstK.length < 6) return null;
+  var s2 = (bedstK[bedstK.length - 1] - bedstK[0]) / (bedstK.length - 1);
+  var kol;
+  if(bedstK.length >= 8) kol = bedstK.slice(0, 8);
+  else if(bedstK.length === 7) kol = (bedstK[0] - s2 < -s2 * 0.1) ? bedstK.concat([bedstK[6] + s2]) : [bedstK[0] - s2].concat(bedstK);
+  else kol = [bedstK[0] - s2].concat(bedstK, [bedstK[5] + s2]);
+
+  // Rækker: ugedags-rækken er lav, uge-rækkerne er høje
+  if(hs.length < 2) return null;
+  var stor = 0;
+  for(var g = 1; g < hs.length; g++) stor = Math.max(stor, hs[g] - hs[g - 1]);
+  var hovedSlut = -1;
+  for(var k = 0; k < hs.length - 1; k++){
+    var foer = k > 0 ? hs[k] - hs[k - 1] : null;
+    if(hs[k + 1] - hs[k] >= stor * 0.6 && (foer === null || foer < stor * 0.6)){ hovedSlut = k; break; }
+  }
+  if(hovedSlut < 0) return null;
+  var rh = hs[hovedSlut + 1] - hs[hovedSlut];
+  var top = [];
+  for(var r = 0; r <= uger; r++){
+    var y = hs[hovedSlut + r];
+    if(y == null) y = top[r - 1] + rh;
+    top.push(y);
+  }
+  // Sidste uge kan være højere end gættet: lad den gå til billedets bund
+  if(hs[hovedSlut + uger] == null) top[uger] = Math.min(h, top[uger - 1] + rh * 1.6);
+  return {
+    kol: kol.map(function(x){ return x / sk; }),
+    top: top.map(function(y){ return y / sk; }),
+    w: W0, h: H0
+  };
+}
+
+// Dato (YYYY-MM-DD) for et punkt i billedets pixels, eller null udenfor tabellen
+function kalDatoVed(g, x, y, aar, md){
+  if(x < g.kol[0] || x > g.kol[7]) return null;
+  if(y < g.top[0] || y > g.top[g.top.length - 1]) return null;
+  var kolonne = 6;
+  for(var c = 1; c < 8; c++){ if(x < g.kol[c]){ kolonne = c - 1; break; } }
+  var raekke = g.top.length - 2;
+  for(var r = 1; r < g.top.length; r++){ if(y < g.top[r]){ raekke = r - 1; break; } }
+  var d = kalUgeStart(aar, md);
+  d.setDate(d.getDate() + raekke * 7 + kolonne);
+  return datoISO(d);
+}
+
+function plakaterPaa(iso){
+  return S.plakater
+    .filter(function(r){ return r && r.dato === iso && r.storage_path; })
+    .map(function(r){ return { titel: r.titel || 'Aktivitet', url: plakatUrl(r) }; });
+}
+
+function kalPlakaterVedTryk(img, url, aar, md, e){
+  if(!img.naturalWidth) return [];
+  var g = kalGitter(img, url, aar, md);
+  if(!g) return [];
+  var rekt = img.getBoundingClientRect();
+  if(!rekt.width || !rekt.height) return [];
+  var x = (e.clientX - rekt.left) / rekt.width * img.naturalWidth;
+  var y = (e.clientY - rekt.top) / rekt.height * img.naturalHeight;
+  var iso = kalDatoVed(g, x, y, aar, md);
+  return iso ? plakaterPaa(iso) : [];
+}
+
+function kalTegnPrikker(boks, g, aar, md){
+  var gamle = boks.querySelectorAll('.kalPrik');
+  for(var i = 0; i < gamle.length; i++) gamle[i].parentNode.removeChild(gamle[i]);
+  var start = kalUgeStart(aar, md);
+  var uger = g.top.length - 1;
+  for(var r = 0; r < uger; r++){
+    for(var c = 0; c < 7; c++){
+      var d = new Date(start); d.setDate(d.getDate() + r * 7 + c);
+      if(d.getMonth() !== md || !plakaterPaa(datoISO(d)).length) continue;
+      var prik = lav('span', 'kalPrik');
+      prik.setAttribute('aria-hidden', 'true');
+      prik.style.left = ((g.kol[c + 1] / g.w) * 100) + '%';
+      prik.style.top = ((g.top[r] / g.h) * 100) + '%';
+      boks.appendChild(prik);
+    }
+  }
+}
+
+// Plakat-visning: plakaterne vises hele på skærmen (stående), én under den anden
+function lukPlakat(){
+  var e = document.getElementById('plakatPop');
+  if(e) e.parentNode.removeChild(e);
+  if(!document.getElementById('kalStor')) document.body.classList.remove('kalAaben');
+  document.removeEventListener('keydown', plakatEscape);
+}
+function plakatEscape(e){ if(e.key === 'Escape') lukPlakat(); }
+
+function aabnPlakater(plakater){
+  lukPlakat();
+  var lag = lav('div', 'kalStor plakatPop');
+  lag.id = 'plakatPop';
+  lag.setAttribute('role', 'dialog');
+  lag.setAttribute('aria-modal', 'true');
+  lag.setAttribute('aria-label', plakater.map(function(p){ return p.titel; }).join(', '));
+
+  var top = lav('div', 'kalStorTop');
+  top.appendChild(lav('span', 'kalStorTip', plakater.length === 1 ? plakater[0].titel : plakater.length + ' plakater'));
+  var luk = lav('button', 'knap accent kalLuk', 'Luk');
+  luk.type = 'button';
+  luk.addEventListener('click', lukPlakat);
+  top.appendChild(luk);
+  lag.appendChild(top);
+
+  var rul = lav('div', 'kalStorRul plakatRul');
+  plakater.forEach(function(p){
+    var img = document.createElement('img');
+    img.crossOrigin = 'anonymous';
+    img.alt = p.titel;
+    img.src = p.url;
+    rul.appendChild(img);
+  });
+  lag.appendChild(rul);
+
+  document.body.appendChild(lag);
+  document.body.classList.add('kalAaben');
+  document.addEventListener('keydown', plakatEscape);
+  luk.focus();
 }
 
 // Fuld skærm ligger uden for #rod, så den ikke forsvinder, når siden tegnes
 // om af pollingen. Billedet er dobbelt så bredt som skærmen og kan scrolles
 // i begge retninger (virker på iPhone og Android uden særlige gestus).
 function lukKalenderStor(){
+  lukPlakat();
   var e = document.getElementById('kalStor');
   if(e) e.parentNode.removeChild(e);
   document.body.classList.remove('kalAaben');
@@ -1184,7 +1424,7 @@ function lukKalenderStor(){
 }
 function kalEscape(e){ if(e.key === 'Escape') lukKalenderStor(); }
 
-function aabnKalenderStor(url, titel){
+function aabnKalenderStor(url, titel, aar, md){
   lukKalenderStor();
   var lag = lav('div', 'kalStor');
   lag.id = 'kalStor';
@@ -1205,6 +1445,12 @@ function aabnKalenderStor(url, titel){
   img.crossOrigin = 'anonymous';
   img.alt = titel;
   img.src = url;
+  if(aar != null){
+    img.addEventListener('click', function(e){
+      var plakater = kalPlakaterVedTryk(img, url, aar, md, e);
+      if(plakater.length) aabnPlakater(plakater);
+    });
+  }
   rul.appendChild(img);
   lag.appendChild(rul);
 

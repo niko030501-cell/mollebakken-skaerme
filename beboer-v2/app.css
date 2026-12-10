@@ -688,3 +688,15 @@ body.kalAaben{ overflow:hidden; }
 .aktPlakatFejl{ padding:22px 18px; text-align:left; }
 .aktNavn{ font-family: var(--font-display); font-weight: var(--display-vaegt); font-size:24px; line-height:1.2; overflow-wrap:anywhere; }
 .aktMeta{ margin:6px 0 0; }
+
+/* ---- Tryk på en dag i kalenderen ---- */
+.kalBillede{ position:relative; }
+.kalPrik{
+  position:absolute; width:11px; height:11px; margin:4px 0 0 -15px; border-radius:50%;
+  background: var(--accent); border:2px solid var(--ink); pointer-events:none;
+}
+.plakatRul{ display:flex; flex-direction:column; align-items:center; gap:16px; padding:8px 12px 24px; }
+.plakatRul img{ display:block; width:auto; max-width:100%; max-height:calc(100vh - 110px); height:auto; object-fit:contain; border-radius:12px; }
+@media (orientation: landscape){
+  .plakatRul img{ width:auto; }
+}
