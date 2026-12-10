@@ -707,3 +707,7 @@ body.kalAaben{ overflow:hidden; }
   .kalStorBoks{ width:140vw; }
   .kalStorBoks img{ width:100%; }
 }
+.aktListe{ margin:30px 0 12px; }
+.aktListe > h2.aktListeTitel{ font-size:24px; margin-bottom:0; }
+.aktDag > h3{ font-size:20px; margin:0 0 10px; }
+.aktDag > h3.aktIdag{ display:inline-block; padding:4px 12px; border-radius:999px; background: var(--nu-bg, var(--knap-bg)); color: var(--nu-fg, var(--knap-fg)); }

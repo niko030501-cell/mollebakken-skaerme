@@ -592,7 +592,7 @@ function tegn(){
   if(S.visMad) tegnMadUge(side);
   else if(S.fane === 'hjem') tegnHjem(side);
   else if(S.fane === 'kalender') tegnKalender(side);
-  else if(S.fane === 'aktiviteter') tegnAktiviteter(side);
+  else if(S.fane === 'aktiviteter'){ S.fane = 'kalender'; tegnKalender(side); }
   else if(S.fane === 'traening') tegnTraening(side);
   else if(S.fane === 'statistik') tegnStatistik(side);
   else if(S.fane === 'kostplan') tegnKostplan(side);
@@ -761,12 +761,7 @@ function tegnHjem(side){
   side.appendChild(madSektion);
   }
 
-  // --- Fælles aktivitet (i dag, ellers den næste) ---
-  if(modulSynlig('kalender')){
-    var aktSektion = aktivitetHjemKort(nu);
-    if(aktSektion){ viserNoget = true; side.appendChild(aktSektion); }
-  }
-
+  
   // --- På arbejde nu ---
   if(modulSynlig('paaarbejde')){
   viserNoget = true;
@@ -999,65 +994,17 @@ function aktTidSted(t){
   return dele.join(' · ');
 }
 
-// Kort på Hjem: dagens aktivitet, ellers den næste. Intet de næste 4 uger = intet kort.
-function aktivitetHjemKort(nu){
-  var dage = aktivitetsDage(nu);
-  if(!dage.length) return null;
-  var d = dage[0];
-  var erIdag = d.iso === datoISO(lokalDag(nu));
-  var sek = lav('section', 'sektion');
-  sek.appendChild(lav('h2', null, erIdag ? 'Dagens aktivitet' : 'Næste aktivitet'));
-  var kort = lav('button', 'kort aktHjemKort');
-  kort.type = 'button';
-  var navne = d.poster.length ? d.poster.map(function(p){ return p.titel; }) : d.tekst.map(function(t){ return t.titel; });
-  kort.setAttribute('aria-label', navne.join(', ') + '. Tryk for at se alle aktiviteter.');
-  if(d.poster.length){
-    var img = document.createElement('img');
-    img.className = 'aktHjemPlakat';
-    img.alt = '';
-    img.crossOrigin = 'anonymous';
-    img.addEventListener('error', function(){ if(img.parentNode) img.parentNode.removeChild(img); });
-    img.src = d.poster[0].url;
-    kort.appendChild(img);
-  } else {
-    var ikon = lav('span', 'madIkon');
-    ikon.appendChild(svgIkon(IKONER.aktiviteter, 2));
-    kort.appendChild(ikon);
-  }
-  var tekst = lav('span', 'madTekst');
-  if(!erIdag) tekst.appendChild(lav('span', 'madLabel', aktDagTekst(d.iso, nu)));
-  tekst.appendChild(lav('span', 'madRet', navne.join(' og ')));
-  if(!d.poster.length && d.tekst.length === 1){
-    var ts = aktTidSted(d.tekst[0]);
-    if(ts) tekst.appendChild(lav('span', 'madLabel', ts));
-  }
-  var mere = lav('span', 'madMere');
-  mere.appendChild(lav('span', null, 'Se alle aktiviteter'));
-  mere.appendChild(svgIkon(IKONER.frem, 3));
-  tekst.appendChild(mere);
-  kort.appendChild(tekst);
-  kort.addEventListener('click', function(){ S.forrigeFane = 'hjem'; S.fane = 'aktiviteter'; tegn(); window.scrollTo(0, 0); });
-  sek.appendChild(kort);
-  return sek;
-}
-
-function tegnAktiviteter(side){
+// Liste over kommende aktiviteter (vises under kalenderen)
+function tegnAktivitetsListe(side){
   var nu = new Date();
-  side.appendChild(tilbageKnap(S.forrigeFane === 'hjem' ? 'hjem' : 'mere'));
-  var hoved = lav('header', 'hoved');
-  hoved.appendChild(lav('h1', null, 'Aktiviteter'));
-  hoved.appendChild(lav('div', 'dato', 'De næste 4 uger'));
-  side.appendChild(hoved);
-
-  if(!S.indlaest){
-    side.appendChild(lav('p', 'tom', 'Henter …'));
-    return;
-  }
+  var sek0 = lav('section', 'sektion aktListe');
+  sek0.appendChild(lav('h2', 'aktListeTitel', 'Kommende aktiviteter'));
+  side.appendChild(sek0);
 
   var dage = aktivitetsDage(nu);
   if(!dage.length){
     var tom = lav('div', 'kort kalTom');
-    tom.appendChild(lav('p', null, 'Der er ingen aktiviteter lige nu'));
+    tom.appendChild(lav('p', null, 'Der er ingen aktiviteter de næste 4 uger'));
     side.appendChild(tom);
     return;
   }
@@ -1065,8 +1012,7 @@ function tegnAktiviteter(side){
   var idag = datoISO(lokalDag(nu));
   dage.forEach(function(d){
     var sek = lav('section', 'sektion aktDag');
-    var h = lav('h2', d.iso === idag ? 'aktIdag' : null, aktDagTekst(d.iso, nu));
-    sek.appendChild(h);
+    sek.appendChild(lav('h3', d.iso === idag ? 'aktIdag' : null, aktDagTekst(d.iso, nu)));
     d.poster.forEach(function(p){
       var knap = lav('button', 'kalBillede aktPlakat');
       knap.type = 'button';
@@ -1075,7 +1021,6 @@ function tegnAktiviteter(side){
       img.crossOrigin = 'anonymous';
       img.alt = p.titel;
       img.addEventListener('error', function(){
-        // Billedet kan ikke hentes: vis navnet i stedet
         knap.textContent = '';
         knap.classList.add('aktPlakatFejl');
         knap.appendChild(lav('span', 'aktNavn', p.titel));
@@ -1094,7 +1039,6 @@ function tegnAktiviteter(side){
     });
     side.appendChild(sek);
   });
-  side.appendChild(lav('p', 'kalHint', 'Tryk på en plakat for at se den større'));
 }
 
 // ---------- Kalender ----------
@@ -1166,6 +1110,7 @@ function tegnKalender(side){
     var tom = lav('div', 'kort kalTom');
     tom.appendChild(lav('p', null, 'Kalenderen for ' + MAANEDER[md] + ' kommer snart'));
     side.appendChild(tom);
+    tegnAktivitetsListe(side);
     return;
   }
 
@@ -1191,6 +1136,7 @@ function tegnKalender(side){
   });
   side.appendChild(knap);
   side.appendChild(lav('p', 'kalHint', 'Tryk på en dag for at se plakaten. Dage med plakat har en prik.'));
+  tegnAktivitetsListe(side);
 }
 
 // ---------- Tryk på en dag i kalenderen ----------
@@ -1789,7 +1735,7 @@ function tegnMere(side){
   side.appendChild(hoved);
 
   // --- Kalender og Statistik (ligger under Mere, så bundmenuen aldrig bliver for tæt) ---
-  [['aktiviteter', 'Aktiviteter'], ['kalender', 'Kalender'], ['statistik', 'Statistik']].forEach(function(p){
+  [['kalender', '104'], ['statistik', 'Statistik']].forEach(function(p){
     if(!faneSynlig(p[0])) return;
     var kn = lav('button', 'knap lys madMereKnap');
     kn.type = 'button';
