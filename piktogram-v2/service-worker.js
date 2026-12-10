@@ -1,7 +1,7 @@
 // App-skal til Piktogrammer. Netværk først, cache kun som offline-fallback.
 // Data (Supabase-kald) caches ALDRIG — de skal altid være friske.
 
-const CACHE_NAVN = 'piktogram-v2-2';
+const CACHE_NAVN = 'piktogram-v2-3';
 const APP_SKAL = ['./', './index.html', './app.css', './app.js', './manifest.json',
                   './icon-192.png', './icon-512.png', './supabase-js.min.js', '../shared/tokens.css'];
 

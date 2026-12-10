@@ -8,6 +8,8 @@
 //   2. Appen henter ALT i ét kald (beboer_pik_forside) hvert minut og gemmer det sidst hentede.
 //   3. Hvis nettet er væk, vises det sidst hentede, og der hentes igen når nettet er tilbage.
 //   4. Tryk på Ja/Nej/Mere gemmes med tidspunkt (lægges i kø, hvis nettet er væk).
+//   Skærmen er enkel: Ja/Nej/Mere i en smal kolonne til venstre og billedgitteret til højre.
+//   Ingen dagsplan, ingen "Nu/Bagefter" og ingen "Med dig": appen er et sprog, ikke en kalender.
 
 (function(){
 'use strict';
@@ -19,8 +21,8 @@ var BILLEDE_URL = SUPABASE_URL + '/storage/v1/object/public/piktogram-billeder/'
 var NOEGLE_TOKEN = 'leyla_token';
 var NOEGLE_CACHE = 'leyla_cache';
 var NOEGLE_KOE = 'leyla_koe';
-var UGEDAGE = ['Søndag','Mandag','Tirsdag','Onsdag','Torsdag','Fredag','Lørdag'];
 var KOLONNER = 8;
+var DOBBELTTRYK_MS = 700;   // samme tryk tæller kun én gang inden for så lang tid
 
 var sb = null;
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e){ console.error(e); }
@@ -40,14 +42,14 @@ function lagLaes(n){ try { return localStorage.getItem(n); } catch(e){ return nu
 function lagSkriv(n, v){
   try { if(v == null) localStorage.removeItem(n); else localStorage.setItem(n, v); } catch(e){ /* ignorer */ }
 }
-function datoISO(d){
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// Et tryk tæller kun én gang inden for DOBBELTTRYK_MS (pr. nøgle). Returnerer false for et dobbelt tryk.
+var sidsteTryk = {};
+function engang(noegle){
+  var nu = Date.now();
+  if(sidsteTryk[noegle] && nu - sidsteTryk[noegle] < DOBBELTTRYK_MS) return false;
+  sidsteTryk[noegle] = nu;
+  return true;
 }
-function minutter(tekst){            // "9:30" -> 570
-  var m = /^(\d{1,2})[:.](\d{2})/.exec(String(tekst || ''));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
-function nuMinutter(){ var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
 function billedeUrl(sti){ return sti ? BILLEDE_URL + sti : ''; }
 
 async function rpc(navn, args){
@@ -68,16 +70,32 @@ async function rpc(navn, args){
 
 // ---------- Tale (dansk) ----------
 
+// Vælger den bedste danske stemme: "Premium" først, så "Enhanced"/"Forbedret", ellers den første danske.
+// getVoices() er ofte tom første gang; derfor gemmes stemmen igen, når onvoiceschanged kommer.
+var danskStemme = null;
+function vaelgStemme(){
+  if(!('speechSynthesis' in window)) return;
+  try {
+    var alle = window.speechSynthesis.getVoices() || [];
+    var bedste = null, bedstePoint = -1;
+    for(var i = 0; i < alle.length; i++){
+      var v = alle[i];
+      if(!/^da([-_]|$)/i.test(v.lang || '')) continue;
+      var point = /premium/i.test(v.name) ? 2 : (/enhanced|forbedret/i.test(v.name) ? 1 : 0);
+      if(point > bedstePoint){ bedste = v; bedstePoint = point; }
+    }
+    if(bedste) danskStemme = bedste;
+  } catch(e){ /* ignorer */ }
+}
+
 function sig(tekst){
   if(!tekst || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(tekst);
     u.lang = 'da-DK';
-    var stemmer = window.speechSynthesis.getVoices() || [];
-    for(var i = 0; i < stemmer.length; i++){
-      if(/^da/i.test(stemmer[i].lang)){ u.voice = stemmer[i]; break; }
-    }
+    if(!danskStemme) vaelgStemme();
+    if(danskStemme){ try { u.voice = danskStemme; } catch(x){ /* brug standardstemmen */ } }
     window.speechSynthesis.speak(u);
   } catch(e){ /* tale er en hjælp, ikke et krav */ }
 }
@@ -92,8 +110,7 @@ function laesCache(){
   if(!r) return null;
   try {
     var d = JSON.parse(r).data;
-    // Personalets navne/fotos må ikke blive liggende efter dagen er gået
-    if(d && d.dato !== datoISO(new Date())) d.med_dig = [];
+    if(d) delete d.med_dig;     // personalets navne/fotos gemmes aldrig på iPad'en
     return d;
   } catch(e){ return null; }
 }
@@ -142,77 +159,6 @@ function registrer(type){
   koe.push({ type: type, t: Date.now() });
   lagSkriv(NOEGLE_KOE, JSON.stringify(koe.slice(-200)));
   sendKoe();
-}
-
-// ---------- Ugeplan: hvad er NU, og hvad er BAGEFTER ----------
-
-function punkterForDag(ugedag){
-  var liste = [];
-  ((S.data && S.data.ugeplan) || []).forEach(function(p){
-    var m = minutter(p.tid);
-    if(p.ugedag === ugedag && m != null) liste.push({ min: m, tid: p.tid, aktivitet: p.aktivitet });
-  });
-  liste.sort(function(a, b){ return a.min - b.min; });
-  return liste;
-}
-
-function nuOgBagefter(){
-  var nu = new Date();
-  var idag = punkterForDag(UGEDAGE[nu.getDay()]);
-  var m = nuMinutter();
-  var aktuel = null, naeste = null;
-  for(var i = 0; i < idag.length; i++){
-    if(idag[i].min <= m) aktuel = idag[i];
-    else { naeste = idag[i]; break; }
-  }
-  if(!aktuel){                         // før dagens første punkt: gårsdagens sidste (fx "I seng")
-    var igaar = punkterForDag(UGEDAGE[(nu.getDay() + 6) % 7]);
-    if(igaar.length) aktuel = igaar[igaar.length - 1];
-  }
-  return { nu: aktuel, bagefter: naeste };
-}
-
-// Finder billederne til en aktivitet. Intet billede -> tom liste (hellere intet end et forkert).
-function billederTilAktivitet(aktivitet){
-  var d = S.data;
-  var k = d && d.koblinger && d.koblinger[aktivitet];
-  if(!k) return [];
-  var ider = [];
-  if(k.piktogram_id) ider = [k.piktogram_id];
-  else if(k.fast_valg_id){
-    (d.faste_valg || []).forEach(function(v){ if(v.id === k.fast_valg_id) ider = v.piktogram_ids || []; });
-  }
-  var ud = [];
-  ider.forEach(function(id){
-    var b = d.alle_billeder && d.alle_billeder[id];
-    if(b && b.sti) ud.push({ navn: b.navn, url: billedeUrl(b.sti), farve: b.farve });
-  });
-  return ud;
-}
-
-function fastValgNavn(aktivitet){
-  var d = S.data;
-  var k = d && d.koblinger && d.koblinger[aktivitet];
-  if(!k || !k.fast_valg_id) return null;
-  var navn = null;
-  (d.faste_valg || []).forEach(function(v){ if(v.id === k.fast_valg_id) navn = v.navn; });
-  return navn;
-}
-
-function fastValgIdFor(aktivitet){
-  var d = S.data;
-  var k = d && d.koblinger && d.koblinger[aktivitet];
-  return (k && k.fast_valg_id) || null;
-}
-
-function medDigNu(){
-  var liste = (S.data && S.data.med_dig) || [];
-  var m = nuMinutter();
-  for(var i = 0; i < liste.length; i++){
-    var a = minutter(liste[i].start), b = minutter(liste[i].slut);
-    if(a != null && b != null && a <= m && m < b) return liste[i];
-  }
-  return null;
 }
 
 // ---------- Login (kun personalet ved opsætning) ----------
@@ -272,9 +218,6 @@ function tegn(){
   if(S.offline) rod.appendChild(lav('div', 'offline'));
   var hoved = lav('div', 'hoved');
   var venstre = lav('div', 'venstre');
-  venstre.appendChild(tegnNu());
-  var med = tegnMedDig();
-  if(med) venstre.appendChild(med);
   venstre.appendChild(tegnSvar());
   var hoejre = lav('div', 'hoejre'); hoejre.id = 'hoejre';
   hoved.appendChild(venstre);
@@ -293,64 +236,6 @@ function billedeEl(url, alt){
   img.src = url; img.alt = alt || ''; img.draggable = false;
   img.addEventListener('error', function(){ img.style.visibility = 'hidden'; });
   return img;
-}
-
-function tegnNu(){
-  var v = nuOgBagefter();
-  var kort = lav('div', 'nu');
-  var top = lav('div', 'nuTop');
-  top.appendChild(lav('span', 'nuMaerke', 'NU'));
-  if(v.nu) top.appendChild(lav('span', 'nuTid', v.nu.tid));
-  kort.appendChild(top);
-
-  var billeder = v.nu ? billederTilAktivitet(v.nu.aktivitet) : [];
-  var boks = lav('div', 'nuBillede' + (billeder.length ? '' : ' tom'));
-  if(billeder.length) boks.style.setProperty('--k', billeder[0].farve || '#bbb');
-  billeder.forEach(function(b){ boks.appendChild(billedeEl(b.url, b.navn)); });
-  // Er punktet koblet til et fast valg, åbner et tryk valget i fuld skærm
-  var fvId = v.nu ? fastValgIdFor(v.nu.aktivitet) : null;
-  if(fvId && billeder.length > 1){
-    boks.setAttribute('role', 'button');
-    boks.tabIndex = 0;
-    boks.classList.add('valgbar');
-    boks.addEventListener('click', function(){ aabnFastValg(fvId); });
-  }
-  kort.appendChild(boks);
-
-  var ord = '';
-  if(billeder.length) ord = fastValgNavn(v.nu.aktivitet) || billeder[0].navn;
-  kort.appendChild(lav('div', 'nuOrd', ord));
-
-  var bb = v.bagefter ? billederTilAktivitet(v.bagefter.aktivitet) : [];
-  var bag = lav('div', 'bagefter' + (bb.length ? '' : ' tom'));
-  if(bb.length){
-    bag.appendChild(lav('span', 'bagefterTekst', 'Bagefter'));
-    var bbBoks = lav('span', 'bagefterBillede');
-    bbBoks.style.setProperty('--k', bb[0].farve || '#bbb');
-    bbBoks.appendChild(billedeEl(bb[0].url, bb[0].navn));
-    bag.appendChild(bbBoks);
-    bag.appendChild(lav('span', 'bagefterOrd', fastValgNavn(v.bagefter.aktivitet) || bb[0].navn));
-  }
-  kort.appendChild(bag);
-  return kort;
-}
-
-function tegnMedDig(){
-  var p = medDigNu();
-  if(!p) return null;
-  var boks = lav('div', 'meddig');
-  if(p.billede){
-    var foto = lav('img', 'meddigFoto'); foto.src = p.billede; foto.alt = '';
-    foto.addEventListener('error', function(){ foto.replaceWith(lav('div', 'meddigFoto', (p.navn || '?').charAt(0))); });
-    boks.appendChild(foto);
-  } else {
-    boks.appendChild(lav('div', 'meddigFoto', (p.navn || '?').charAt(0)));
-  }
-  var tekst = lav('div');
-  tekst.appendChild(lav('div', 'meddigLabel', 'Med dig nu'));
-  tekst.appendChild(lav('div', 'meddigNavn', p.navn));
-  boks.appendChild(tekst);
-  return boks;
 }
 
 // Standardsymboler (statisk SVG, ingen data i strengene)
@@ -378,7 +263,10 @@ function tegnSvar(){
       knap.appendChild(sym);
     }
     knap.appendChild(lav('span', 'ord', ORD[type]));
-    knap.addEventListener('click', function(){ sig(ORD[type]); registrer(type); });
+    knap.addEventListener('click', function(){
+      if(!engang('svar:' + type)) return;
+      sig(ORD[type]); registrer(type);
+    });
     boks.appendChild(knap);
   });
   return boks;
@@ -404,7 +292,10 @@ function tegnGitter(beholder){
       felt.type = 'button';
       felt.setAttribute('aria-label', p.navn);
       felt.appendChild(billedeEl(billedeUrl(p.sti), p.navn));
-      felt.addEventListener('click', function(){ aabnFuld(ki, pi); });
+      felt.addEventListener('click', function(){
+        if(!engang('felt:' + p.id)) return;
+        aabnFuld(ki, pi);
+      });
       gitter.appendChild(felt);
     });
     sek.appendChild(gitter);
@@ -455,8 +346,10 @@ function tilpasGitter(){
 
 var swipe = null;
 
+var fuldAabnet = 0;
 function aabnFuld(ki, pi){
   S.fuld = { ki: ki, pi: pi };
+  fuldAabnet = Date.now();
   tegnFuld(true);
 }
 
@@ -486,7 +379,9 @@ function tegnFuld(tal){
     var s0 = swipe; swipe = null;
     if(!s0) return;
     var dx = e.clientX - s0.x, dy = e.clientY - s0.y;
-    if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)){
+    var swipeVandret = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy);
+    if(!swipeVandret && Date.now() - fuldAabnet < DOBBELTTRYK_MS) return;   // andet tryk i et dobbelttryk lukker ikke
+    if(swipeVandret){
       var ny = S.fuld.pi + (dx < 0 ? 1 : -1);
       if(ny >= 0 && ny < kat.piktogrammer.length){ S.fuld.pi = ny; tegnFuld(true); }
     } else {
@@ -590,8 +485,8 @@ function aabnVaelger(){
 }
 
 // ---------- Valg i fuld skærm ----------
-// Et valg er ét aktivt valg pr. beboer i databasen. Personalet starter det i admin, eller Leyla åbner
-// et fast valg fra Nu-kortet. iPad'en spørger hvert par sekunder, om der er et valg i gang.
+// Et valg er ét aktivt valg pr. beboer i databasen. Personalet starter det i personale-appen (eller med
+// "Sæt valg op" her). iPad'en spørger hvert par sekunder, om der er et valg i gang.
 // Billederne står side om side og er lige store. Når hun trykker, fremhæves billedet og de andre
 // dæmpes, og ordet siges. Fremhævningen bliver stående, til personalet lukker valget i admin.
 
@@ -626,14 +521,6 @@ async function hentAktivt(){
   tegnValg();
 }
 
-async function aabnFastValg(id){
-  if(!S.token) return;
-  var res = await rpc('beboer_pik_valg_aabn', { p_token: S.token, p_fast_valg_id: id });
-  if(res.fejl || !res.data) return;
-  S.aktiv = res.data;
-  tegnValg();
-}
-
 function lukValgSkaerm(){
   var e = document.getElementById('valgfuld');
   if(e) e.remove();
@@ -661,7 +548,9 @@ function tegnValg(){
     var bil = lav('div', 'valgBillede');
     bil.appendChild(billedeEl(billedeUrl(b.sti), b.navn));
     knap.appendChild(bil);
-    knap.appendChild(lav('div', 'valgOrd', b.navn));
+    // Hurtige fotos fra personalet hedder "Foto …" og har intet ord: der siges og vises ingenting
+    if(!erFoto(b)) knap.appendChild(lav('div', 'valgOrd', b.navn));
+    knap.setAttribute('aria-label', erFoto(b) ? 'Foto' : b.navn);
     knap.addEventListener('click', function(){ trykPaaValg(b); });
     raekke.appendChild(knap);
   });
@@ -689,30 +578,19 @@ function opdaterFremhaevning(){
   });
 }
 
+function erFoto(b){ return /^Foto( |$)/.test(b.navn || ''); }
+
 async function trykPaaValg(b){
   if(!S.aktiv) return;
+  if(!engang('valg:' + b.id)) return;
   S.aktiv.valgt_id = b.id;                  // fremhæves med det samme, også uden net
   opdaterFremhaevning();
-  sig(b.navn);
+  if(!erFoto(b)) sig(b.navn);
   var res = await rpc('beboer_pik_valg_tryk', { p_token: S.token, p_piktogram_id: b.id });
   if(!res.fejl && res.data){ S.aktiv = res.data; opdaterFremhaevning(); }
 }
 
 // ---------- Start, opdatering ----------
-
-function opdaterNu(){
-  // Nu-kortet og "Med dig nu" følger klokken; resten tegnes kun ved ny hentning
-  if(!S.token || !S.data) return;
-  var venstre = document.querySelector('.venstre');
-  if(!venstre) return;
-  var nyNu = tegnNu();
-  venstre.replaceChild(nyNu, venstre.querySelector('.nu'));
-  var gammelMed = venstre.querySelector('.meddig');
-  var nyMed = tegnMedDig();
-  if(gammelMed && nyMed) venstre.replaceChild(nyMed, gammelMed);
-  else if(gammelMed) gammelMed.remove();
-  else if(nyMed) venstre.insertBefore(nyMed, venstre.querySelector('.svar'));
-}
 
 function start(){
   S.token = S.token || lagLaes(NOEGLE_TOKEN);
@@ -727,10 +605,12 @@ window.addEventListener('resize', tilpasGitter);
 window.addEventListener('orientationchange', function(){ setTimeout(tilpasGitter, 200); });
 window.addEventListener('online', hent);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) hent(); });
-setInterval(function(){ if(!document.hidden) opdaterNu(); }, 15000);
 setInterval(function(){ if(!document.hidden) hent(); }, 10000);
 setInterval(hentAktivt, 4000);
-if('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = function(){ /* stemmer indlæst */ };
+if('speechSynthesis' in window){
+  window.speechSynthesis.onvoiceschanged = vaelgStemme;
+  vaelgStemme();
+}
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('service-worker.js').catch(function(){}); });

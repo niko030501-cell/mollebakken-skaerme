@@ -92,7 +92,6 @@ input, select, textarea{
   position:relative; text-align:left; color:var(--mørk);
 }
 .pkFelt.skjult .pkBillede, .pkFelt.skjult .pkNavn{ opacity:.4; }
-.pkFelt.traekkes{ outline:3px solid var(--guld); }
 .pkBillede{
   width:100%; aspect-ratio:1; border-radius:10px; object-fit:contain; display:flex; align-items:center; justify-content:center;
   background:color-mix(in srgb, var(--k, #999) 18%, #fff); overflow:hidden;
@@ -182,21 +181,6 @@ input, select, textarea{
 .pkSeHoved button{ min-height:44px; padding:0 18px; border-radius:12px; background:#fff; color:var(--mørk); font-weight:700; }
 .pkSe iframe{ flex:1; border:0; background:#E9E4DB; width:100%; }
 
-/* ---- Fanen I dag ---- */
-.pkMedRække, .pkDialog .pkMedRække{ display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #eef1ee; flex-wrap:wrap; }
-.pkMedFoto{ width:56px; height:56px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:#e1e7e4; }
-.pkMedFoto.tom{ display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; color:var(--tekst-svag); }
-.pkStatusMaerke{ font-size:13px; font-weight:800; padding:6px 12px; border-radius:999px; flex:0 0 auto; }
-.pkStatusMaerke.nu{ background:var(--grøn); color:#fff; }
-.pkStatusMaerke.senere{ background:#fbf0d9; color:#8a6212; }
-.pkStatusMaerke.faerdig{ background:#e9eceb; color:var(--tekst-svag); }
-.pkVagtRække{ display:flex; align-items:center; gap:12px; width:100%; min-height:72px; text-align:left; padding:8px 10px;
-  background:#fff; border:1px solid #e1e7e4; border-radius:12px; margin:0 0 8px; color:var(--mørk); }
-.pkPlanRække{ min-height:64px; }
-.pkPlanTid{ font-size:17px; font-weight:800; width:58px; flex:0 0 auto; font-variant-numeric:tabular-nums; }
-.pkPlanRække.nuRække{ border-left-color:var(--mørk); background:#f3efe4; box-shadow:0 0 0 2px var(--mørk) inset; }
-.pkNuMaerke{ background:var(--mørk); color:#fff; font-size:13px; font-weight:800; padding:6px 12px; border-radius:999px; flex:0 0 auto; letter-spacing:.06em; }
-
 /* ---- Fanen Valg og Noter ---- */
 .pkValgStribe{ display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin:0 0 14px; min-height:40px; align-items:start; }
 .pkMiniStribe{ display:flex; gap:8px; flex:0 0 auto; }
@@ -214,7 +198,8 @@ input, select, textarea{
 }
 .pkSvarKnap:active{ background:#eef1ee; }
 
-.pkJnmRække{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.pkJnmRække{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
+.pkJnm{ min-width:0; overflow-wrap:anywhere; }
 .pkJnm{
   background:#fff; border:2px solid #e1e7e4; border-radius:14px; padding:12px; text-align:center; color:var(--mørk);
   border-top:8px solid var(--c);
@@ -284,35 +269,11 @@ input, select, textarea{
   background:#fff; border:2px solid var(--guld); border-radius:14px; padding:12px 14px; margin:0 0 14px; font-weight:700;
 }
 
-/* ---- I dag ---- */
-.pkNuKort{ background:var(--grøn); color:#fff; border-radius:20px; padding:16px; margin:0 0 6px; box-shadow:0 6px 18px rgba(30,57,55,.2); }
-.pkNuRække{ display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:transparent; color:#fff; padding:0; border-radius:14px; }
-.pkNuBillede{
-  width:104px; height:104px; flex:0 0 auto; border-radius:16px; background:#fff; overflow:hidden;
-  display:flex; align-items:center; justify-content:center; color:var(--rød); font-size:13px; font-weight:700; text-align:center; padding:4px;
-}
-.pkNuBillede img{ width:100%; height:100%; object-fit:contain; }
-.pkNuTekst{ min-width:0; }
-.pkNuNavn{ font-size:26px; font-weight:800; line-height:1.15; overflow-wrap:anywhere; }
-.pkNuMeta{ font-size:15px; opacity:.85; margin-top:4px; }
-.pkMedNu{
-  display:flex; align-items:center; gap:10px; width:100%; min-height:52px; margin-top:14px; padding:8px 12px; text-align:left;
-  background:rgba(255,255,255,.15); color:#fff; border-radius:12px; font-size:15px; font-weight:600;
-}
-.pkMedFotoLille{ width:36px; height:36px; border-radius:50%; object-fit:cover; background:#e1e7e4; flex:0 0 auto; }
-.pkMedFotoLille.tom{ display:flex; align-items:center; justify-content:center; color:var(--mørk); font-weight:800; }
-.pkEfterKort{
-  display:flex; align-items:center; gap:12px; width:100%; min-height:72px; padding:8px 12px; margin:0 0 8px; text-align:left;
-  background:#fff; border:1px solid #e1e7e4; border-radius:14px; color:var(--mørk);
-}
-.pkEfterKort.mangler{ border-color:#e8b9b9; background:#fdf3f3; }
-.pkEfterKort .pkPlanTid{ width:52px; font-size:15px; }
 .pkStorKnap{
   display:flex; align-items:center; justify-content:center; width:100%; min-height:60px; margin:18px 0 6px; padding:0 16px;
   background:var(--guld); color:var(--mørk); font-size:19px; font-weight:800; border-radius:16px; box-shadow:0 4px 12px rgba(216,155,43,.35);
 }
 .pkStorKnap:disabled{ opacity:.45; box-shadow:none; }
-.pkMere{ display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
 
 /* ---- Billeder ---- */
 .pkChips{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; margin:0 -12px 6px; padding-left:12px; padding-right:12px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
@@ -333,10 +294,6 @@ input, select, textarea{
 .pkTile .pkNavn{ font-size:12px; font-weight:600; min-height:0; line-height:1.2; overflow-wrap:anywhere; }
 .pkTile.skjult .pkBillede, .pkTile.skjult .pkNavn{ opacity:.45; }
 .pkSkjultMaerke{ position:absolute; left:6px; bottom:6px; background:var(--mørk); color:#fff; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; }
-.pkGitter.flyt .pkTile{ touch-action:none; user-select:none; -webkit-user-select:none; }
-.pkTile.valgt .pkBillede{ outline:4px solid var(--guld); }
-.pkTile.traekkes{ opacity:.6; transform:scale(1.05); z-index:5; }
-.pkTile.maal .pkBillede{ outline:4px dashed var(--grøn); }
 .pkFab{
   position:fixed; right:18px; bottom:calc(86px + env(safe-area-inset-bottom)); z-index:1500; width:60px; height:60px; border-radius:50%;
   background:var(--guld); color:var(--mørk); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(30,57,55,.35);
@@ -374,7 +331,36 @@ input, select, textarea{
 .pkNoteDato{ font-size:13px; color:var(--tekst-svag); font-weight:700; margin-bottom:4px; }
 .pkNoteTekst{ font-size:16px; line-height:1.35; }
 
-@media (max-width:640px){
-  .pkNuNavn{ font-size:22px; }
-  .pkNuBillede{ width:88px; height:88px; }
+
+/* ---- Ny forenklet app: hjælp, kamera-valg, kategori-kontakt, pile ---- */
+.pkHovedKnapper{ align-items:center; }
+.pkHjaelpKnap{
+  width:44px; height:44px; border-radius:50%; font-size:20px; font-weight:800; padding:0;
+  background:#fff; color:var(--mørk); border:1px solid #d1d9d6;
 }
+.pkHjaelpKort{ display:flex; gap:14px; align-items:flex-start; padding:12px 0; border-bottom:1px solid #eef1ee; }
+.pkHjaelpNr{
+  width:36px; height:36px; border-radius:50%; flex:0 0 auto; background:var(--guld); color:var(--mørk);
+  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px;
+}
+
+.pkFotoKnap{ gap:12px; margin-top:0; min-height:72px; font-size:21px; }
+.pkFotoStribe{ display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin:0 0 14px; }
+.pkFotoFelt{ position:relative; background:#f4f2ee; border-radius:14px; padding:8px; text-align:center; }
+.pkFotoFelt img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; margin-bottom:4px; }
+.pkFotoFjern{
+  position:absolute; top:6px; right:6px; width:40px; height:40px; border-radius:50%; padding:0;
+  background:rgba(30,57,55,.85); color:#fff; font-size:18px; font-weight:800;
+}
+
+.pkKatHoved{ flex-wrap:wrap; }
+.pkKatKontakt{ display:flex; align-items:center; gap:10px; font-size:14px; font-weight:700; color:var(--tekst-svag); }
+.pkKatKontakt .pkSwitch:disabled{ opacity:.5; }
+.pkKat.skjultKat .pkGitter{ opacity:.5; }
+.pkKatSkjultTekst{ margin:-4px 0 10px; }
+.pkChip.skjultKat{ opacity:.6; border-style:dashed; }
+
+.pkPileRække{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pkDialog .pkPil{ min-height:72px; justify-content:center; font-size:20px; gap:10px; }
+.pkDialog .pkPil svg{ width:30px; height:30px; }
+.pkLogUd{ margin-top:22px; }

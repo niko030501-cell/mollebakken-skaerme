@@ -33,7 +33,7 @@ img{ -webkit-user-drag:none; }
 .hoved{
   height:100%;
   display:grid;
-  grid-template-columns:330px 1fr;
+  grid-template-columns:140px 1fr;   /* smal kolonne til Ja/Nej/Mere, resten er billedgitter */
   gap:16px;
   padding:16px;
   padding-left:max(16px, env(safe-area-inset-left));
@@ -43,66 +43,17 @@ img{ -webkit-user-drag:none; }
 .venstre{ display:flex; flex-direction:column; gap:12px; min-height:0; }
 .hoejre{ min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; padding-right:4px; }
 
-/* ---------- Nu-kort ---------- */
-.nu{
-  flex:1 1 0; min-height:0;
-  background:var(--kort); border-radius:var(--radius);
-  padding:14px; display:flex; flex-direction:column; gap:8px;
-}
-.nuTop{ display:flex; align-items:baseline; gap:10px; }
-.nuMaerke{
-  background:var(--tekst); color:#fff; font-weight:700; font-size:15px; letter-spacing:.08em;
-  padding:3px 12px; border-radius:999px;
-}
-.nuTid{ font-size:22px; font-weight:700; color:var(--tekst-svag); }
-.nuBillede{
-  flex:1 1 0; min-height:0; border-radius:18px;
-  background:color-mix(in srgb, var(--k, #bbb) 20%, #fff);
-  display:flex; align-items:center; justify-content:center; gap:8px; padding:8px;
-  overflow:hidden;
-}
-.nuBillede.tom{ background:transparent; }
-.nuBillede img{ min-width:0; min-height:0; max-width:100%; max-height:100%; object-fit:contain; border-radius:12px; flex:1 1 0; }
-.nuOrd{ font-size:30px; font-weight:700; text-align:center; line-height:1.1; min-height:1.1em; }
-
-.bagefter{
-  display:flex; align-items:center; gap:10px; min-height:56px;
-  background:var(--bg); border-radius:16px; padding:6px 10px;
-}
-.bagefter.tom{ visibility:hidden; }
-.bagefterTekst{ font-size:14px; font-weight:700; color:var(--tekst-svag); }
-.bagefterBillede{
-  width:48px; height:48px; border-radius:12px; flex:0 0 auto;
-  background:color-mix(in srgb, var(--k, #bbb) 20%, #fff);
-  display:flex; align-items:center; justify-content:center; overflow:hidden;
-}
-.bagefterBillede img{ width:100%; height:100%; object-fit:contain; }
-.bagefterOrd{ font-size:18px; font-weight:700; }
-
-/* ---------- Med dig nu ---------- */
-.meddig{
-  background:var(--kort); border-radius:var(--radius);
-  padding:10px 14px; display:flex; align-items:center; gap:12px;
-}
-.meddigFoto{
-  width:56px; height:56px; border-radius:50%; flex:0 0 auto; object-fit:cover;
-  background:var(--streg); display:flex; align-items:center; justify-content:center;
-  font-size:24px; font-weight:700; color:var(--tekst-svag);
-}
-.meddigLabel{ font-size:13px; font-weight:700; color:var(--tekst-svag); }
-.meddigNavn{ font-size:22px; font-weight:700; line-height:1.1; }
-
-/* ---------- Ja / Nej / Mere ---------- */
-.svar{ display:flex; gap:10px; flex:0 0 clamp(150px, 27%, 230px); min-height:0; }
+/* ---------- Ja / Nej / Mere: smal kolonne, store knapper oven over hinanden ---------- */
+.svar{ display:flex; flex-direction:column; gap:12px; flex:1 1 0; min-height:0; }
 .svarKnap{
   flex:1 1 0; min-width:0; border-radius:var(--radius); color:#fff;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
   background:var(--c);
 }
 .svarKnap:active{ filter:brightness(.88); }
-.svarKnap svg, .svarKnap img{ width:56%; max-height:62%; object-fit:contain; }
+.svarKnap svg, .svarKnap img{ width:62%; max-height:58%; object-fit:contain; }
 .svarKnap img{ border-radius:12px; background:#fff; padding:4px; }
-.svarKnap .ord{ font-size:15px; font-weight:700; opacity:.92; }
+.svarKnap .ord{ font-size:22px; font-weight:700; opacity:.95; }
 .svarKnap.ja{ --c:var(--ja); }
 .svarKnap.nej{ --c:var(--nej); }
 .svarKnap.mere{ --c:var(--mere); }
@@ -160,7 +111,6 @@ img{ -webkit-user-drag:none; }
 }
 
 /* ---------- Valg i fuld skærm ---------- */
-.nuBillede.valgbar{ cursor:pointer; outline:3px dashed color-mix(in srgb, var(--tekst) 35%, transparent); outline-offset:-3px; }
 .valgfuld{
   position:fixed; inset:0; z-index:20; background:var(--bg);
   display:flex; flex-direction:column; gap:3vh; padding:4vh 4vw;

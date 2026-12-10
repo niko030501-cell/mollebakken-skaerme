@@ -3,9 +3,8 @@
 // Undtagelser, der caches "cache først":
 //   - piktogram-billeder (filnavnene er uuid'er og ændres aldrig)
 //   - skrifttypen (Google Fonts)
-// Personalets fotos ("Med dig nu") caches IKKE — de må ikke blive liggende efter dagen.
 
-const CACHE_NAVN = 'leyla-v2-4';
+const CACHE_NAVN = 'leyla-v2-5';
 const BILLEDE_CACHE = 'leyla-v2-billeder';
 const SKRIFT_CACHE = 'leyla-v2-skrift';
 const BILLEDE_STI = '/storage/v1/object/public/piktogram-billeder/';
