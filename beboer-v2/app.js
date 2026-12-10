@@ -29,6 +29,7 @@ var S = {
   kostRegler: [], kostAfkryds: {},   // kostplan: regler og afkrydsninger ("regelId|YYYY-MM-DD" -> true)
   kostUrls: {}, kostUrlTid: 0,       // signerede billed-URL'er (privat bucket)
   kalendere: [], kalValg: 'denne',
+  plakater: [], appAkt: [],         // fælles aktiviteter: Canva-plakater og aktiviteter fra personaleappen
   offline: false, indlaest: false, flow: null,
   fejl: '', loginBusy: false
 };
@@ -114,6 +115,7 @@ var IKONER = {
   tilbage: ['M15 5l-7 7 7 7'],
   frem: ['M9 5l7 7-7 7'],
   kalender: ['M4 6h16v14H4z', 'M4 10h16', 'M8 3v4', 'M16 3v4'],
+  aktiviteter: ['M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'],
   kostplan: ['M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0', 'M2.5 4v5a1.5 1.5 0 0 0 3 0V4', 'M4 10v10', 'M21 20V4c-1.5 1-2.5 3-2.5 6H21'],
   laas: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3']
 };
@@ -477,7 +479,12 @@ async function hentAlt(){
       sb.from('aktivitet_kalendere').select('maaned,titel,storage_path,hentet_at')
         .in('maaned', kalenderMaaneder(kalNu())).eq('aktiv', true),
       rpc('beboer_synlighed', { p_token: S.token }),
-      rpc('beboer_kost_hent', { p_token: S.token })
+      rpc('beboer_kost_hent', { p_token: S.token }),
+      sb.from('aktivitet_plakater').select('titel,dato,storage_path,hentet_at')
+        .gte('dato', aktPeriode(nu).fra).lte('dato', aktPeriode(nu).til).eq('aktiv', true)
+        .order('dato').order('titel'),
+      sb.from('aktiviteter').select('dag,aktivitet,uge_start,sted,tid')
+        .in('uge_start', aktUgeStarter(nu))
     ]);
   } catch(e){
     S.offline = true;
@@ -520,6 +527,9 @@ async function hentAlt(){
     S.madplan = nyMad;
     // Kalendere: fejler hentningen, beholdes de senest kendte.
     if(!svar[6].error) S.kalendere = svar[6].data || [];
+    // Fælles aktiviteter: fejler hentningen, beholdes de senest kendte.
+    if(!svar[9].error) S.plakater = svar[9].data || [];
+    if(!svar[10].error) S.appAkt = svar[10].data || [];
     // Synlighed: fejler hentningen, beholdes det senest kendte (er intet kendt, vises alt)
     if(!svar[7].fejl && Array.isArray(svar[7].data)){
       var fra = {};
@@ -544,7 +554,7 @@ async function hentAlt(){
 function gemCache(){
   lagSkriv(NOEGLE_CACHE, JSON.stringify({
     navn: S.navn, tema: S.tema, programmer: S.programmer, dagsplan: S.dagsplan, traeninger: S.traeninger,
-    madplan: S.madplan, kalendere: S.kalendere, modulerFra: S.modulerFra,
+    madplan: S.madplan, kalendere: S.kalendere, plakater: S.plakater, appAkt: S.appAkt, modulerFra: S.modulerFra,
     kostRegler: S.kostRegler, kostAfkryds: S.kostAfkryds
   }));
 }
@@ -582,6 +592,7 @@ function tegn(){
   if(S.visMad) tegnMadUge(side);
   else if(S.fane === 'hjem') tegnHjem(side);
   else if(S.fane === 'kalender') tegnKalender(side);
+  else if(S.fane === 'aktiviteter') tegnAktiviteter(side);
   else if(S.fane === 'traening') tegnTraening(side);
   else if(S.fane === 'statistik') tegnStatistik(side);
   else if(S.fane === 'kostplan') tegnKostplan(side);
@@ -659,8 +670,9 @@ function bundmenu(){
   // Højst 4 faner: Hjem og Mere altid, Træning og Kostplan kun hvis borgeren har dem.
   // Kalender og Statistik ligger under Mere (og fremhæver Mere).
   var aktiv = S.fane;
+  if(aktiv === 'aktiviteter') aktiv = S.forrigeFane === 'hjem' ? 'hjem' : 'mere';
   if(aktiv === 'kalender' || aktiv === 'statistik') aktiv = 'mere';
-  if(aktiv === 'belonninger') aktiv = (S.forrigeFane === 'kalender' || S.forrigeFane === 'statistik') ? 'mere' : (S.forrigeFane || 'hjem');
+  if(aktiv === 'belonninger') aktiv = (S.forrigeFane === 'kalender' || S.forrigeFane === 'aktiviteter' || S.forrigeFane === 'statistik') ? 'mere' : (S.forrigeFane || 'hjem');
   [['hjem', 'Hjem'], ['traening', 'Træning'], ['kostplan', 'Kostplan'], ['mere', 'Mere']].forEach(function(p){
     if(p[0] !== 'hjem' && p[0] !== 'mere' && !faneSynlig(p[0])) return;
     antal++;
@@ -747,6 +759,12 @@ function tegnHjem(side){
   madKort.addEventListener('click', function(){ S.visMad = true; tegn(); window.scrollTo(0, 0); });
   madSektion.appendChild(madKort);
   side.appendChild(madSektion);
+  }
+
+  // --- Fælles aktivitet (i dag, ellers den næste) ---
+  if(modulSynlig('kalender')){
+    var aktSektion = aktivitetHjemKort(nu);
+    if(aktSektion){ viserNoget = true; side.appendChild(aktSektion); }
   }
 
   // --- På arbejde nu ---
@@ -885,6 +903,187 @@ function tegnMadUge(side){
     liste.appendChild(li);
   });
   side.appendChild(liste);
+}
+
+// ---------- Fælles aktiviteter ----------
+// To kilder, samme regel som gangskærmen: har en dag en Canva-plakat, vises
+// plakaten. Ellers vises aktiviteten fra personaleappen (tabellen aktiviteter).
+// "Ingen fælles aktivitet" er kun et internt navn og vises aldrig.
+
+var AKT_DAGE_FREM = 28;
+var AKTIVITET_INGEN = 'Ingen fælles aktivitet';
+
+function lokalDag(nu){ return new Date(nu.getFullYear(), nu.getMonth(), nu.getDate()); }
+
+function aktPeriode(nu){
+  var fra = lokalDag(nu);
+  var til = new Date(fra); til.setDate(til.getDate() + AKT_DAGE_FREM - 1);
+  return { fra: datoISO(fra), til: datoISO(til) };
+}
+
+// Mandage (YYYY-MM-DD) for alle uger, perioden rører
+function aktUgeStarter(nu){
+  var d = lokalDag(nu);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  var til = aktPeriode(nu).til;
+  var ud = [];
+  while(datoISO(d) <= til){
+    ud.push(datoISO(d));
+    d.setDate(d.getDate() + 7);
+  }
+  return ud;
+}
+
+function plakatUrl(r){
+  return sb.storage.from('aktivitet-billeder').getPublicUrl(r.storage_path).data.publicUrl +
+    '?v=' + new Date(r.hentet_at).getTime();
+}
+
+// [{ iso, poster: [{titel,url}], tekst: [{titel,tid,sted}] }] sorteret efter dato, kun dage med noget
+function aktivitetsDage(nu){
+  var per = aktPeriode(nu);
+  var dage = {};
+  function dag(iso){
+    if(!dage[iso]) dage[iso] = { iso: iso, poster: [], tekst: [] };
+    return dage[iso];
+  }
+  S.plakater.forEach(function(r){
+    if(!r || typeof r.dato !== 'string' || !r.storage_path) return;
+    if(r.dato < per.fra || r.dato > per.til) return;
+    dag(r.dato).poster.push({ titel: r.titel || 'Aktivitet', url: plakatUrl(r) });
+  });
+  S.appAkt.forEach(function(r){
+    if(!r || typeof r.uge_start !== 'string' || typeof r.aktivitet !== 'string') return;
+    var navn = r.aktivitet.trim();
+    if(!navn || navn === AKTIVITET_INGEN) return;
+    var idx = UGEDAGE_ORDEN.indexOf(r.dag);
+    if(idx < 0) return;
+    var d = lokalDato(r.uge_start);
+    d.setDate(d.getDate() + idx);
+    var iso = datoISO(d);
+    if(iso < per.fra || iso > per.til) return;
+    dag(iso).tekst.push({ titel: navn, tid: r.tid || '', sted: r.sted || '' });
+  });
+  return Object.keys(dage).sort().map(function(k){
+    var x = dage[k];
+    // Plakaten vinder over appens tekst samme dag (som på gangskærmen)
+    if(x.poster.length) x.tekst = [];
+    return x;
+  });
+}
+
+function aktDagTekst(iso, nu){
+  var idag = datoISO(lokalDag(nu));
+  var imorgenD = lokalDag(nu); imorgenD.setDate(imorgenD.getDate() + 1);
+  if(iso === idag) return 'I dag';
+  if(iso === datoISO(imorgenD)) return 'I morgen';
+  var d = lokalDato(iso);
+  return UGEDAGE[d.getDay()] + ' den ' + d.getDate() + '. ' + MAANEDER[d.getMonth()];
+}
+
+function aktTidSted(t){
+  var dele = [];
+  if(t.tid) dele.push('Kl. ' + tidVisning(t.tid));
+  if(t.sted) dele.push(t.sted);
+  return dele.join(' · ');
+}
+
+// Kort på Hjem: dagens aktivitet, ellers den næste. Intet de næste 4 uger = intet kort.
+function aktivitetHjemKort(nu){
+  var dage = aktivitetsDage(nu);
+  if(!dage.length) return null;
+  var d = dage[0];
+  var erIdag = d.iso === datoISO(lokalDag(nu));
+  var sek = lav('section', 'sektion');
+  sek.appendChild(lav('h2', null, erIdag ? 'Dagens aktivitet' : 'Næste aktivitet'));
+  var kort = lav('button', 'kort aktHjemKort');
+  kort.type = 'button';
+  var navne = d.poster.length ? d.poster.map(function(p){ return p.titel; }) : d.tekst.map(function(t){ return t.titel; });
+  kort.setAttribute('aria-label', navne.join(', ') + '. Tryk for at se alle aktiviteter.');
+  if(d.poster.length){
+    var img = document.createElement('img');
+    img.className = 'aktHjemPlakat';
+    img.alt = '';
+    img.crossOrigin = 'anonymous';
+    img.addEventListener('error', function(){ if(img.parentNode) img.parentNode.removeChild(img); });
+    img.src = d.poster[0].url;
+    kort.appendChild(img);
+  } else {
+    var ikon = lav('span', 'madIkon');
+    ikon.appendChild(svgIkon(IKONER.aktiviteter, 2));
+    kort.appendChild(ikon);
+  }
+  var tekst = lav('span', 'madTekst');
+  if(!erIdag) tekst.appendChild(lav('span', 'madLabel', aktDagTekst(d.iso, nu)));
+  tekst.appendChild(lav('span', 'madRet', navne.join(' og ')));
+  if(!d.poster.length && d.tekst.length === 1){
+    var ts = aktTidSted(d.tekst[0]);
+    if(ts) tekst.appendChild(lav('span', 'madLabel', ts));
+  }
+  var mere = lav('span', 'madMere');
+  mere.appendChild(lav('span', null, 'Se alle aktiviteter'));
+  mere.appendChild(svgIkon(IKONER.frem, 3));
+  tekst.appendChild(mere);
+  kort.appendChild(tekst);
+  kort.addEventListener('click', function(){ S.forrigeFane = 'hjem'; S.fane = 'aktiviteter'; tegn(); window.scrollTo(0, 0); });
+  sek.appendChild(kort);
+  return sek;
+}
+
+function tegnAktiviteter(side){
+  var nu = new Date();
+  side.appendChild(tilbageKnap(S.forrigeFane === 'hjem' ? 'hjem' : 'mere'));
+  var hoved = lav('header', 'hoved');
+  hoved.appendChild(lav('h1', null, 'Aktiviteter'));
+  hoved.appendChild(lav('div', 'dato', 'De næste 4 uger'));
+  side.appendChild(hoved);
+
+  if(!S.indlaest){
+    side.appendChild(lav('p', 'tom', 'Henter …'));
+    return;
+  }
+
+  var dage = aktivitetsDage(nu);
+  if(!dage.length){
+    var tom = lav('div', 'kort kalTom');
+    tom.appendChild(lav('p', null, 'Der er ingen aktiviteter lige nu'));
+    side.appendChild(tom);
+    return;
+  }
+
+  var idag = datoISO(lokalDag(nu));
+  dage.forEach(function(d){
+    var sek = lav('section', 'sektion aktDag');
+    var h = lav('h2', d.iso === idag ? 'aktIdag' : null, aktDagTekst(d.iso, nu));
+    sek.appendChild(h);
+    d.poster.forEach(function(p){
+      var knap = lav('button', 'kalBillede aktPlakat');
+      knap.type = 'button';
+      knap.setAttribute('aria-label', p.titel + '. Tryk for at se plakaten større.');
+      var img = document.createElement('img');
+      img.crossOrigin = 'anonymous';
+      img.alt = p.titel;
+      img.addEventListener('error', function(){
+        // Billedet kan ikke hentes: vis navnet i stedet
+        knap.textContent = '';
+        knap.classList.add('aktPlakatFejl');
+        knap.appendChild(lav('span', 'aktNavn', p.titel));
+      });
+      img.src = p.url;
+      knap.appendChild(img);
+      knap.addEventListener('click', function(){ aabnKalenderStor(p.url, p.titel); });
+      sek.appendChild(knap);
+    });
+    d.tekst.forEach(function(t){
+      var k = lav('div', 'kort aktTekst');
+      k.appendChild(lav('div', 'aktNavn', t.titel));
+      var ts = aktTidSted(t);
+      if(ts) k.appendChild(lav('div', 'meta aktMeta', ts));
+      sek.appendChild(k);
+    });
+    side.appendChild(sek);
+  });
+  side.appendChild(lav('p', 'kalHint', 'Tryk på en plakat for at se den større'));
 }
 
 // ---------- Kalender ----------
@@ -1336,13 +1535,13 @@ function tegnMere(side){
   side.appendChild(hoved);
 
   // --- Kalender og Statistik (ligger under Mere, så bundmenuen aldrig bliver for tæt) ---
-  [['kalender', 'Kalender'], ['statistik', 'Statistik']].forEach(function(p){
-    if(!modulSynlig(p[0])) return;
+  [['aktiviteter', 'Aktiviteter'], ['kalender', 'Kalender'], ['statistik', 'Statistik']].forEach(function(p){
+    if(!faneSynlig(p[0])) return;
     var kn = lav('button', 'knap lys madMereKnap');
     kn.type = 'button';
     kn.appendChild(svgIkon(IKONER[p[0]], 2));
     kn.appendChild(lav('span', null, p[1]));
-    kn.addEventListener('click', function(){ S.fane = p[0]; tegn(); window.scrollTo(0, 0); });
+    kn.addEventListener('click', function(){ S.forrigeFane = 'mere'; S.fane = p[0]; tegn(); window.scrollTo(0, 0); });
     side.appendChild(kn);
   });
 
@@ -1857,6 +2056,8 @@ function faneSynlig(f){
   if(f === 'kostplan') return harKostplan();
   if(f === 'traening') return modulSynlig('traening') && S.programmer.length > 0;
   if(f === 'belonninger') return visPille();
+  // Aktiviteter hører til samme modul som Kalender (personalet slår dem til/fra sammen)
+  if(f === 'aktiviteter') return modulSynlig('kalender');
   return modulSynlig(f);
 }
 
@@ -2328,6 +2529,8 @@ function start(){
     S.traeninger = cache.traeninger || [];
     S.madplan = cache.madplan || {};
     S.kalendere = cache.kalendere || [];
+    S.plakater = cache.plakater || [];
+    S.appAkt = cache.appAkt || [];
     S.modulerFra = cache.modulerFra || {};
     S.kostRegler = cache.kostRegler || [];
     S.kostAfkryds = cache.kostAfkryds || {};

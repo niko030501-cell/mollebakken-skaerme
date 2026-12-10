@@ -678,3 +678,13 @@ body.kalAaben{ overflow:hidden; }
   font-weight:800; font-size:18px; text-decoration:underline; text-underline-offset:4px;
 }
 .kostUgeSektion .kostUge{ margin-top:8px; }
+
+/* ---- Fælles aktiviteter ---- */
+.aktHjemKort{ display:flex; align-items:center; gap:16px; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+.aktHjemPlakat{ width:84px; height:112px; object-fit:cover; border-radius:12px; flex:none; background: var(--streg); }
+.aktDag > h2{ font-size:22px; margin-bottom:12px; }
+.aktDag > h2.aktIdag{ display:inline-block; padding:4px 12px; border-radius:999px; background: var(--nu-bg, var(--knap-bg)); color: var(--nu-fg, var(--knap-fg)); }
+.aktPlakat + .aktPlakat{ margin-top:12px; }
+.aktPlakatFejl{ padding:22px 18px; text-align:left; }
+.aktNavn{ font-family: var(--font-display); font-weight: var(--display-vaegt); font-size:24px; line-height:1.2; overflow-wrap:anywhere; }
+.aktMeta{ margin:6px 0 0; }
