@@ -1227,7 +1227,8 @@ function kalGitter(img, url, aar, md){
 function kalFindGitter(img, uger){
   var W0 = img.naturalWidth, H0 = img.naturalHeight;
   if(!W0 || !H0) return null;
-  var sk = Math.min(1, 1400 / W0);
+  // Fuld opløsning (op til 2600 px): tynde, lyse streger forsvinder, hvis billedet skaleres ned
+  var sk = Math.min(1, 2600 / W0);
   var w = Math.round(W0 * sk), h = Math.round(H0 * sk);
   var cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -1236,18 +1237,18 @@ function kalFindGitter(img, uger){
   try { cx.drawImage(img, 0, 0, w, h); px = cx.getImageData(0, 0, w, h).data; } catch(e){ return null; }
   var lum = new Float32Array(w * h);
   for(var i = 0; i < w * h; i++) lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-  var d = Math.max(2, Math.round(w / 400));
+  var d = Math.max(2, Math.round(w / 600));
   function L(x, y){ return lum[y * w + x]; }
   // Et pixel er en del af en tynd linje, hvis det er mørkere end begge naboer på tværs, og naboerne er lyse
   function linjeH(x, y){
     if(y - d < 0 || y + d >= h) return false;
     var a = L(x, y - d), b = L(x, y + d), c = L(x, y);
-    return a > 170 && b > 170 && c < Math.min(a, b) - 22;
+    return a > 140 && b > 140 && c < Math.min(a, b) - 10;
   }
   function linjeV(x, y){
     if(x - d < 0 || x + d >= w) return false;
     var a = L(x - d, y), b = L(x + d, y), c = L(x, y);
-    return a > 170 && b > 170 && c < Math.min(a, b) - 22;
+    return a > 140 && b > 140 && c < Math.min(a, b) - 10;
   }
   function laengsteLoeb(n, test){
     var bedst = 0, loeb = 0, hul = 0;
