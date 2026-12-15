@@ -3,8 +3,10 @@
 // ==================================================================
 // Tre faner: Valg (forsiden), Billeder og Noter. Piktogrammer er Leylas sprog, ikke en dagsplan.
 //
-// Al adgang går gennem personale_pik_*-funktionerne (shared/piktogram-admin-schema.sql m.fl.)
-// og bruger samme personale-login som Beboerapp (token gemt som før i localStorage).
+// Der er ingen kode: appen åbner direkte (den ligger kun på arbejdstelefonerne).
+// Al adgang går gennem pik_admin_*-funktionerne (shared/piktogram-uden-kode.sql). De kalder
+// personale_pik_*-funktionerne inde i databasen og virker kun for Leyla. De giver ingen
+// adgang til resten af systemet (Beboerapp, træning osv.).
 // Alt tekst sættes med textContent / DOM-metoder (ingen HTML-strenge med brugerinput).
 //
 // Alt er pr. beboer: skift PK_BEBOER_ID/PK_BEBOER_NAVN, hvis siden senere skal bruges til en anden.
@@ -17,26 +19,12 @@ const PK_BEBOER_NAVN = 'Leyla';
 const PK_BILLEDE_URL = SUPABASE_URL + '/storage/v1/object/public/piktogram-billeder/';
 const PK_FARVER = ['#5FA090', '#5B7FA6', '#6B6EA6', '#9B72B0', '#C15C6B', '#C97B4A', '#D4A03C', '#7C8C5C', '#8C6A5B', '#6B7B86'];
 const PK_MAKS_PX = 500;
-const TR_TOKEN_NOEGLE = 'tr_personale_token';   // samme nøgle som Møllebakken-appen, så login deles
 
 let sb = null;
 try {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 } catch (e) {
   console.error('Kunne ikke oprette Supabase-klient:', e);
-}
-
-let trToken = null;
-
-function trLaesToken(){
-  try { return localStorage.getItem(TR_TOKEN_NOEGLE); } catch(e){ return null; }
-}
-
-function trGemToken(t){
-  trToken = t || null;
-  try {
-    if(t) localStorage.setItem(TR_TOKEN_NOEGLE, t); else localStorage.removeItem(TR_TOKEN_NOEGLE);
-  } catch(e){ /* ignorer */ }
 }
 
 let pk = { fane: 'valg', kat: 'alle', data: null, valg: null, noter: null, soeg: '', fejl: '', valgte: [], spoergsmaal: '', hjaelpTjekket: false };
@@ -90,21 +78,12 @@ function pkBilledeEl(sti, alt){
   return img;
 }
 
-// Kalder en personale_pik_*-funktion. Returnerer {data} eller {fejl}.
+// Kalder en personale_pik_*-funktion (via pik_admin_*). Returnerer {data} eller {fejl}.
 async function pkKald(navn, args){
   if(!sb) return { fejl: 'Ingen forbindelse til databasen.' };
-  const res = await sb.rpc(navn, Object.assign({ p_token: trToken, p_beboer_id: PK_BEBOER_ID }, args || {}));
-  if(res.error){
-    const msg = res.error.message || '';
-    if(res.error.code === '28000' || msg.indexOf('ikke logget ind') >= 0){
-      trGemToken(null);
-      pk.data = null;
-      pk.fejl = 'Du er logget ud. Log ind igen med personalekoden.';
-      pkTegn();
-      return { fejl: pk.fejl };
-    }
-    return { fejl: 'Noget gik galt. Prøv igen.' };
-  }
+  // personale_pik_hent -> pik_admin_hent osv. (samme argumenter, bare uden token)
+  const res = await sb.rpc(navn.replace(/^personale_pik_/, 'pik_admin_'), Object.assign({ p_beboer_id: PK_BEBOER_ID }, args || {}));
+  if(res.error) return { fejl: 'Noget gik galt. Prøv igen.' };
   return { data: res.data };
 }
 
@@ -139,12 +118,8 @@ function pkSkaler(fil){
 
 // Uploader et skaleret billede via edge-funktionen piktogram-billede. Returnerer stien i bucket'en.
 async function pkUpload(blob){
-  const start = await sb.functions.invoke('piktogram-billede', { body: { action: 'upload', token: trToken } });
-  if(start.error){
-    const status = start.error.context && start.error.context.status;
-    if(status === 401){ trGemToken(null); throw new Error('Du er logget ud. Log ind igen.'); }
-    throw new Error('Kunne ikke starte upload.');
-  }
+  const start = await sb.functions.invoke('piktogram-billede', { body: { action: 'upload', beboer_id: PK_BEBOER_ID } });
+  if(start.error) throw new Error('Kunne ikke starte upload.');
   const d = start.data;
   if(!d || !d.token || !d.sti) throw new Error('Kunne ikke starte upload.');
   const op = await sb.storage.from('piktogram-billeder').uploadToSignedUrl(d.sti, d.token, blob, { contentType: 'image/jpeg' });
@@ -154,8 +129,8 @@ async function pkUpload(blob){
 
 // Best effort: fjerner en uploadet fil, som ingen billeder bruger (serveren tjekker).
 async function pkSletFil(sti){
-  if(!sti || !trToken) return;
-  try { await sb.functions.invoke('piktogram-billede', { body: { action: 'slet', token: trToken, sti } }); }
+  if(!sti) return;
+  try { await sb.functions.invoke('piktogram-billede', { body: { action: 'slet', beboer_id: PK_BEBOER_ID, sti } }); }
   catch(e){ console.error('Kunne ikke slette fil:', e); }
 }
 
@@ -248,37 +223,18 @@ function pkKategoriVaelger(valgtId){
 // ---------- Hent og tegn ----------
 
 function pkVis(){
-  if(!trLaesToken()){ trToken = null; pkTegn(); return; }
-  trToken = trLaesToken();
   pkHent();
 }
 
 async function pkHent(){
   const res = await pkKald('personale_pik_hent');
-  if(res.fejl){ if(trToken){ pk.fejl = res.fejl; pkTegn(); } return; }
+  if(res.fejl){ pk.fejl = res.fejl; pkTegn(); return; }
   pk.fejl = '';
   pk.data = res.data;
   const v = await pkKald('personale_pik_valg_hent');
   pk.valg = v.data || {};
   pk.noter = null;
   pkTegn();
-}
-
-async function pkLogind(){
-  const felt = document.getElementById('pkKode');
-  const kode = felt ? felt.value : '';
-  if(!kode){ pk.fejl = 'Skriv personalekoden.'; pkTegn(); return; }
-  const res = await sb.rpc('personale_login', { p_kode: kode });
-  if(res.error){ pk.fejl = 'Kunne ikke logge ind. Prøv igen.'; pkTegn(); return; }
-  const d = res.data || {};
-  if(!d.ok){
-    pk.fejl = d.fejl === 'laast' ? 'For mange forsøg. Vent 15 minutter og prøv igen.' : 'Forkert kode.';
-    pkTegn();
-    return;
-  }
-  trGemToken(d.token);
-  pk.fejl = '';
-  pkHent();
 }
 
 // ---------- Ikoner (tegnes med DOM-metoder, aldrig innerHTML) ----------
@@ -336,7 +292,7 @@ function pkTegn(){
   const scrollY = window.scrollY;
   rod.textContent = '';
 
-  const loggetInd = !!(trToken && pk.data);
+  const loggetInd = !!pk.data;
   const titel = loggetInd ? (PK_FANER.find(f => f[0] === pk.fane) || PK_FANER[0])[1] : 'Piktogrammer';
 
   const hoved = pkEl('header', 'sidehoved');
@@ -359,23 +315,6 @@ function pkTegn(){
   const nav = document.getElementById('pkNav');
   nav.textContent = '';
   nav.hidden = !loggetInd;
-
-  if(!trToken){
-    const kort = pkEl('div', 'kort');
-    kort.appendChild(pkEl('h3', null, 'Personalekode'));
-    kort.appendChild(pkEl('p', null, 'Skriv koden for at styre billederne. Det er den samme kode som under Beboerapp.'));
-    const r = pkEl('div', 'pkEkstra');
-    const input = document.createElement('input');
-    input.type = 'password'; input.id = 'pkKode'; input.autocomplete = 'off';
-    input.setAttribute('aria-label', 'Personalekode');
-    input.addEventListener('keydown', e => { if(e.key === 'Enter') pkLogind(); });
-    r.appendChild(input);
-    r.appendChild(pkKnap('Log ind', 'primaer', pkLogind));
-    kort.appendChild(r);
-    if(pk.fejl) kort.appendChild(pkEl('div', 'pkFejl', pk.fejl));
-    rod.appendChild(kort);
-    return;
-  }
 
   if(!pk.data){
     rod.appendChild(pkEl('div', pk.fejl ? 'pkFejl' : 'loading', pk.fejl || 'Henter …'));
@@ -437,11 +376,6 @@ function pkHjaelp(){
     rk.appendChild(hoejre);
     boks.appendChild(rk);
   });
-}
-
-function pkLogUd(){
-  trGemToken(null); pk.data = null; pk.valg = null; pk.noter = null; pk.fejl = '';
-  pkTegn();
 }
 
 // ---------- Fanen Billeder ----------
@@ -906,7 +840,7 @@ function pkRedigerKategori(k){
 }
 
 // ---------- Se som beboeren ----------
-// Viser beboerens egen forside (leyla-v2) i en ramme. Den bruger sit eget login på enheden.
+// Viser beboerens egen forside (leyla-v2) i en ramme.
 
 function pkSeSom(){
   const se = pkEl('div', 'pkSe');
@@ -1410,11 +1344,6 @@ function pkTegnNoter(rod){
     kort.appendChild(pkEl('div', 'pkNoteTekst', pkNoteTekst(n).replace(/^[^–]*– /, '')));
     rod.appendChild(kort);
   });
-
-  // Log ud ligger nederst på Noter
-  const ud = pkKnap('Log ud', '', pkLogUd);
-  ud.classList.add('pkLogUd');
-  rod.appendChild(ud);
 
   // Rund guld knap: kopier alle noter som tekst, så de kan sættes ind i journalen
   if(pk.noter.length){

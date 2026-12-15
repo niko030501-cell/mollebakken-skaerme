@@ -4,7 +4,7 @@
 //   - piktogram-billeder (filnavnene er uuid'er og ændres aldrig)
 //   - skrifttypen (Google Fonts)
 
-const CACHE_NAVN = 'leyla-v2-5';
+const CACHE_NAVN = 'leyla-v2-6';
 const BILLEDE_CACHE = 'leyla-v2-billeder';
 const SKRIFT_CACHE = 'leyla-v2-skrift';
 const BILLEDE_STI = '/storage/v1/object/public/piktogram-billeder/';

@@ -3,9 +3,9 @@
 // Tid sammenlignes altid med iPad'ens lokale tid.
 //
 // Sådan hænger det sammen:
-//   1. Personalet logger ind én gang (navn + 4-cifret kode, som i træningsappen).
-//      Tokenen gemmes på iPad'en. Leyla ser aldrig login.
-//   2. Appen henter ALT i ét kald (beboer_pik_forside) hvert minut og gemmer det sidst hentede.
+//   1. Der er ingen kode. Appen åbner direkte på Leylas side (kun personalet har linket).
+//      Databasen giver kun adgang til Leylas piktogrammer (pik_ipad_*-funktionerne).
+//   2. Appen henter ALT i ét kald (pik_ipad_forside) hvert minut og gemmer det sidst hentede.
 //   3. Hvis nettet er væk, vises det sidst hentede, og der hentes igen når nettet er tilbage.
 //   4. Tryk på Ja/Nej/Mere gemmes med tidspunkt (lægges i kø, hvis nettet er væk).
 //   Skærmen er enkel: Ja/Nej/Mere i en smal kolonne til venstre og billedgitteret til højre.
@@ -18,7 +18,8 @@ var SUPABASE_URL = 'https://lumxvqhlmokspqnazhso.supabase.co';
 var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx1bXh2cWhsbW9rc3BxbmF6aHNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQwMzc3NTMsImV4cCI6MjA5OTYxMzc1M30.WvVrbqZWaY1V-6sC4XwoYDOciBULeCxcnxvB7TlAMno';
 var BILLEDE_URL = SUPABASE_URL + '/storage/v1/object/public/piktogram-billeder/';
 
-var NOEGLE_TOKEN = 'leyla_token';
+var LEYLA_ID = '0bd80a40-4dd9-4567-bc5b-b0f510620aea';   // beboere.id for Leyla
+var GAMMEL_TOKEN = 'leyla_token';   // fra da der var login. Slettes ved start.
 var NOEGLE_CACHE = 'leyla_cache';
 var NOEGLE_KOE = 'leyla_koe';
 var KOLONNER = 8;
@@ -27,7 +28,7 @@ var DOBBELTTRYK_MS = 700;   // samme tryk tæller kun én gang inden for så lan
 var sb = null;
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e){ console.error(e); }
 
-var S = { token: null, data: null, offline: false, fuld: null, aktiv: null };
+var S = { data: null, offline: false, fuld: null, aktiv: null };
 var rod = document.getElementById('rod');
 
 // ---------- Hjælpere ----------
@@ -116,14 +117,7 @@ function laesCache(){
 }
 
 async function hent(){
-  if(!S.token) return;
-  var res = await rpc('beboer_pik_forside', { p_token: S.token });
-  if(res.fejl === 'ikke_logget_ind'){
-    lagSkriv(NOEGLE_TOKEN, null); lagSkriv(NOEGLE_CACHE, null);
-    S.token = null; S.data = null;
-    visLogin('');
-    return;
-  }
+  var res = await rpc('pik_ipad_forside', { p_beboer_id: LEYLA_ID });
   if(res.fejl || !res.data){
     S.offline = true;
     if(!S.data) S.data = laesCache();
@@ -145,10 +139,10 @@ function laesKoe(){ try { return JSON.parse(lagLaes(NOEGLE_KOE) || '[]'); } catc
 
 async function sendKoe(){
   var koe = laesKoe();
-  if(!koe.length || !S.token) return;
+  if(!koe.length) return;
   var rest = [];
   for(var i = 0; i < koe.length; i++){
-    var res = await rpc('beboer_pik_registrer', { p_token: S.token, p_type: koe[i].type, p_tidspunkt: koe[i].t });
+    var res = await rpc('pik_ipad_registrer', { p_beboer_id: LEYLA_ID, p_type: koe[i].type, p_tidspunkt: koe[i].t });
     if(res.fejl === 'ingen_forbindelse') rest.push(koe[i]);   // prøv igen senere
   }
   lagSkriv(NOEGLE_KOE, rest.length ? JSON.stringify(rest) : null);
@@ -161,49 +155,9 @@ function registrer(type){
   sendKoe();
 }
 
-// ---------- Login (kun personalet ved opsætning) ----------
-
-function visLogin(fejl){
-  rod.textContent = '';
-  var side = lav('div', 'login');
-  var kort = lav('form', 'loginKort');
-  kort.appendChild(lav('h1', null, 'Log ind'));
-  kort.appendChild(lav('p', null, 'Kun til personalet ved opsætning.'));
-
-  var l1 = lav('label', null, 'Navn'); l1.htmlFor = 'lNavn';
-  var navn = lav('input'); navn.id = 'lNavn'; navn.autocomplete = 'off'; navn.autocapitalize = 'words';
-  var l2 = lav('label', null, 'Kode (4 cifre)'); l2.htmlFor = 'lKode';
-  var kode = lav('input'); kode.id = 'lKode'; kode.type = 'password'; kode.inputMode = 'numeric'; kode.maxLength = 4; kode.autocomplete = 'off';
-  var knap = lav('button', 'loginKnap', 'Log ind'); knap.type = 'submit';
-  var f = lav('div', 'loginFejl', fejl || '');
-
-  [l1, navn, l2, kode, knap, f].forEach(function(e){ kort.appendChild(e); });
-  side.appendChild(kort);
-  rod.appendChild(side);
-
-  kort.addEventListener('submit', async function(ev){
-    ev.preventDefault();
-    knap.disabled = true;
-    var res = await rpc('beboer_login', { p_navn: navn.value, p_kode: kode.value });
-    knap.disabled = false;
-    if(res.fejl){ f.textContent = 'Ingen forbindelse. Prøv igen.'; return; }
-    var r = res.data || {};
-    if(r.ok){
-      S.token = r.token;
-      lagSkriv(NOEGLE_TOKEN, r.token);
-      start();
-    } else if(r.fejl === 'laast'){
-      f.textContent = 'For mange forsøg. Vent et kvarter.';
-    } else {
-      f.textContent = 'Navn eller kode er forkert.';
-    }
-  });
-}
-
 // ---------- Tegn forsiden ----------
 
 function tegn(){
-  if(!S.token) return;
   if(!S.data){
     rod.textContent = '';
     rod.appendChild(lav('div', 'login')).appendChild(lav('p', null, 'Henter …'));
@@ -470,7 +424,7 @@ function aabnVaelger(){
   annuller.addEventListener('click', function(){ el.remove(); });
   vis.addEventListener('click', async function(){
     vis.disabled = true;
-    var res = await rpc('beboer_pik_valg_start', { p_token: S.token, p_piktogram_ids: valgte, p_spoergsmaal: sp.value });
+    var res = await rpc('pik_ipad_valg_start', { p_beboer_id: LEYLA_ID, p_piktogram_ids: valgte, p_spoergsmaal: sp.value });
     if(res.fejl || !res.data){
       fejl.textContent = res.fejl === 'ingen_forbindelse' ? 'Ingen forbindelse. Prøv igen.' : 'Valget kunne ikke startes.';
       opdater();
@@ -503,7 +457,7 @@ function bekraeftLuk(){
   nej.addEventListener('click', function(){ lag.remove(); });
   ja.addEventListener('click', async function(){
     ja.disabled = true;
-    var res = await rpc('beboer_pik_valg_luk', { p_token: S.token });
+    var res = await rpc('pik_ipad_valg_luk', { p_beboer_id: LEYLA_ID });
     if(res.fejl){ ja.disabled = false; boks.querySelector('.valgBekraeftSub').textContent = 'Ingen forbindelse. Prøv igen.'; return; }
     S.aktiv = null; lag.remove(); lukValgSkaerm();
   });
@@ -514,8 +468,8 @@ function bekraeftLuk(){
 }
 
 async function hentAktivt(){
-  if(!S.token || document.hidden) return;
-  var res = await rpc('beboer_pik_aktivt', { p_token: S.token });
+  if(document.hidden) return;
+  var res = await rpc('pik_ipad_aktivt', { p_beboer_id: LEYLA_ID });
   if(res.fejl) return;                      // uden net bliver det der er, som det er
   S.aktiv = res.data || null;
   tegnValg();
@@ -586,15 +540,14 @@ async function trykPaaValg(b){
   S.aktiv.valgt_id = b.id;                  // fremhæves med det samme, også uden net
   opdaterFremhaevning();
   if(!erFoto(b)) sig(b.navn);
-  var res = await rpc('beboer_pik_valg_tryk', { p_token: S.token, p_piktogram_id: b.id });
+  var res = await rpc('pik_ipad_valg_tryk', { p_beboer_id: LEYLA_ID, p_piktogram_id: b.id });
   if(!res.fejl && res.data){ S.aktiv = res.data; opdaterFremhaevning(); }
 }
 
 // ---------- Start, opdatering ----------
 
 function start(){
-  S.token = S.token || lagLaes(NOEGLE_TOKEN);
-  if(!S.token){ visLogin(''); return; }
+  lagSkriv(GAMMEL_TOKEN, null);   // gammelt login bruges ikke mere
   S.data = laesCache();       // vis det sidst hentede med det samme
   tegn();
   hent();

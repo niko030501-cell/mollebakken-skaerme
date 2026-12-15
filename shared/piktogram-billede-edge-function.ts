@@ -2,12 +2,14 @@
 // Lader personalet uploade piktogram-billeder til bucket'en `piktogram-billeder`
 // UDEN at bucket'en har insert-policies. Samme mønster som `ovelse-billede`.
 //
-// Tokenen fra personale_login() tjekkes med _personale_tjek_token før der udleveres
-// en signeret upload-URL. Filnavnet laves altid af serveren: piktogrammer/<uuid>.jpg
+// Adgang: enten en personale-token (gammel måde), eller et beboer_id der står i
+// piktogram_aaben_adgang (piktogram-appen uden kode, se shared/piktogram-uden-kode.sql).
+// Filnavnet laves altid af serveren: piktogrammer/<uuid>.jpg
 //
 // Handlinger (POST, JSON):
-//   upload  { token }        -> { sti, token, url }
-//   slet    { token, sti }   -> { ok }   (kun hvis ingen billeder eller kategorier bruger filen)
+//   upload  { beboer_id }        -> { sti, token, url }
+//   slet    { beboer_id, sti }   -> { ok }   (kun hvis ingen billeder eller kategorier bruger filen)
+//   (token i stedet for beboer_id virker stadig)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const BUCKET = 'piktogram-billeder';
@@ -22,7 +24,14 @@ const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const svar = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-async function tokenOk(token: unknown): Promise<boolean> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function adgangOk(token: unknown, beboerId: unknown): Promise<boolean> {
+  if (typeof beboerId === 'string' && UUID.test(beboerId)) {
+    const { count } = await sb.from('piktogram_aaben_adgang')
+      .select('beboer_id', { head: true, count: 'exact' }).eq('beboer_id', beboerId);
+    if ((count ?? 0) > 0) return true;
+  }
   if (typeof token !== 'string' || token.length !== 64) return false;
   const { error } = await sb.rpc('_personale_tjek_token', { p_token: token });
   return !error;
@@ -37,10 +46,10 @@ async function erIBrug(sti: string): Promise<boolean> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
-    const { action, token, sti } = await req.json();
+    const { action, token, sti, beboer_id } = await req.json();
 
     if (action === 'upload') {
-      if (!(await tokenOk(token))) return svar({ fejl: 'Du er logget ud' }, 401);
+      if (!(await adgangOk(token, beboer_id))) return svar({ fejl: 'Ingen adgang' }, 401);
       const navn = 'piktogrammer/' + crypto.randomUUID() + '.jpg';
       const { data, error } = await sb.storage.from(BUCKET).createSignedUploadUrl(navn);
       if (error) return svar({ fejl: 'Kunne ikke starte upload' }, 500);
@@ -49,7 +58,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'slet') {
-      if (!(await tokenOk(token))) return svar({ fejl: 'Du er logget ud' }, 401);
+      if (!(await adgangOk(token, beboer_id))) return svar({ fejl: 'Ingen adgang' }, 401);
       if (typeof sti !== 'string' || !STI.test(sti)) return svar({ ok: false });
       if (await erIBrug(sti)) return svar({ ok: false });
       await sb.storage.from(BUCKET).remove([sti]);

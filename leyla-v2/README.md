@@ -9,16 +9,15 @@ Det her er en kort vejledning til personalet. Formålet er at give Leyla endnu e
 
 ## Del 1: Sådan sættes Leylas iPad op
 
-Det gøres kun én gang. Bagefter skal Leyla ikke logge ind.
+Det gøres kun én gang. Der er ingen kode. Appen åbner direkte på Leylas side.
 
 1. Åbn **Safari** på iPad'en og gå til adressen på Leylas app (samme adresse som Møllebakken-appen, men med `/leyla-v2/` til sidst).
-2. Log ind med **Leylas navn og hendes firecifrede kode** (samme login som i beboerappen). Koden sættes under Beboerapp → Beboere.
-3. Tryk på **Del**-knappen (firkant med pil op) og vælg **Føj til hjemmeskærm**. Giv den navnet "Min dag".
-4. Åbn appen fra hjemmeskærmen. Den fylder hele skærmen.
-5. Hold iPad'en på **langs** (landskab). Tryk på **Skærmlås → slå retningslås fra**, hvis skærmen ikke vil dreje.
-6. Slå gerne **Guidet adgang** til (Indstillinger → Tilgængelighed), så Leyla ikke kommer ud af appen ved et uheld.
+2. Tryk på **Del**-knappen (firkant med pil op) og vælg **Føj til hjemmeskærm**. Giv den navnet "Min dag".
+3. Åbn appen fra hjemmeskærmen. Den fylder hele skærmen.
+4. Hold iPad'en på **langs** (landskab). Tryk på **Skærmlås → slå retningslås fra**, hvis skærmen ikke vil dreje.
+5. Slå gerne **Guidet adgang** til (Indstillinger → Tilgængelighed), så Leyla ikke kommer ud af appen ved et uheld.
 
-Hvis Leyla bliver logget ud (fx efter lang tid): log ind igen som i trin 2.
+Kun personalet har linket. Del det ikke med andre.
 
 ### Hvad Leyla ser
 
@@ -37,7 +36,7 @@ Hvis personalet skal lukke et valg direkte på iPad'en: tryk på knappen **Luk v
 
 ## Del 2: Sådan bruges Piktogrammer-appen
 
-Åbn appen (samme adresse som de andre apps, men med `/piktogram-v2/` til sidst, eller via **Piktogrammer** på forsiden). Den kan lægges på telefonens hjemmeskærm. Første gang skal du skrive personalekoden (den samme som under Beboerapp). Knappen **Se som Leyla** øverst viser hendes forside.
+Åbn appen (samme adresse som de andre apps, men med `/piktogram-v2/` til sidst, eller via **Piktogrammer** på forsiden). Den kan lægges på telefonens hjemmeskærm. Der er ingen kode. Appen åbner direkte. Den ligger kun på arbejdstelefonerne. Knappen **Se som Leyla** øverst viser hendes forside.
 
 Menuen i bunden har tre faner: **Valg** (forsiden), **Billeder** og **Noter**. Når et valg er i gang på iPad'en, står det som en bjælke øverst på alle faner.
 
@@ -64,7 +63,7 @@ Første gang vises tre korte kort: *Giv Leyla et valg*, *Tilføj billeder* og *N
 
 ### Fanen Noter
 
-En simpel liste over de seneste registreringer, nyeste øverst. Tryk **Kopiér som tekst** og sæt teksten ind i journalen. Der er ingen grafer og ingen statistik. Nederst står knappen **Log ud**.
+En simpel liste over de seneste registreringer, nyeste øverst. Tryk **Kopiér som tekst** og sæt teksten ind i journalen. Der er ingen grafer og ingen statistik.
 
 ---
 
@@ -75,6 +74,8 @@ En simpel liste over de seneste registreringer, nyeste øverst. Tryk **Kopiér s
 - **`piktogram-kategori-synlig.sql` skal køres i Supabase** (SQL Editor), før kontakten "Vis for Leyla" og knappen "Tag billeder til et valg" virker. Den tilføjer kolonnen `vises_for_beboer` på kategorierne og de funktioner, der skal bruges. Den er skrevet, så den kan køres flere gange. Appen holder sig kørende uden den: alle kategorier vises, og kontakten og fotovalget giver en fejlbesked.
 - Alle piktogram-tabeller har `beboer_id` (samme id som i `beboere`), så delen senere kan flyttes ind under Beboer.
 - Leylas iPad kan kun **læse sine egne data** og **skrive registreringer og valg-tryk**. Der er ingen service-nøgler i koden.
+- **Ingen kode:** begge apps kalder `pik_ipad_*` og `pik_admin_*` (se `shared/piktogram-uden-kode.sql`). De virker kun for beboere i tabellen `piktogram_aaben_adgang` (kun Leyla). De giver ikke adgang til Beboerapp, træning eller andet. Personalekoden under Beboerapp er uændret.
+- Skal koden tilbage: slet Leylas række i `piktogram_aaben_adgang` og sæt den gamle login-version af appene tilbage.
 - Billederne ligger i bucketten `piktogram-billeder`, som er offentlig-læsbar (filnavnene er tilfældige id'er, og billederne er generiske piktogrammer).
 - Koblingerne mellem ugeplanens aktiviteter og billeder, og vagtplan-delen ("Med Leyla i dag"), er fjernet fra begge apps. Data i databasen er ikke slettet.
 - Når filer i `leyla-v2` eller `piktogram-v2` ændres, skal `CACHE_NAVN` i den tilhørende `service-worker.js` hæves, så telefonen og iPad'en henter den nye version.
