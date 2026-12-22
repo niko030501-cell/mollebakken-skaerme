@@ -1916,15 +1916,22 @@ async function flushKoe(){
   var k = laesKoe();
   if(k.length === 0) return;
   koeBusy = true;
-  var rest = [];
-  for(var i = 0; i < k.length; i++){
-    var r = await sendSaet(k[i]);
-    if(r === 'ok') continue;
-    k[i].forsog = (k[i].forsog || 0) + (r === 'fejl' ? 1 : 0);
-    if(k[i].forsog < 3) rest.push(k[i]);
+  try {
+    for(var i = 0; i < k.length; i++){
+      var foer = JSON.stringify(k[i]);
+      var r = await sendSaet(k[i]);
+      if(r === 'koe') continue;
+      // Ret kun denne ene post i den nyeste kø, så sæt der er kommet til imens ikke overskrives
+      var nu = laesKoe();
+      var plads = nu.findIndex(function(p){ return JSON.stringify(p) === foer; });
+      if(plads < 0) continue;
+      if(r === 'fejl' && (nu[plads].forsog || 0) + 1 < 3) nu[plads].forsog = (nu[plads].forsog || 0) + 1;
+      else nu.splice(plads, 1);
+      skrivKoe(nu);
+    }
+  } finally {
+    koeBusy = false;
   }
-  skrivKoe(rest);
-  koeBusy = false;
 }
 
 // ---- Tegning ----
@@ -2378,13 +2385,18 @@ async function kostFlushKoe(){
   var k = laesKostKoe();
   if(k.length === 0) return;
   kostKoeBusy = true;
-  var rest = [];
-  for(var i = 0; i < k.length; i++){
-    var r = await kostSendPost(k[i]);
-    if(r === 'koe') rest.push(k[i]);
+  try {
+    for(var i = 0; i < k.length; i++){
+      var foer = JSON.stringify(k[i]);
+      var erDenne = function(p){ return JSON.stringify(p) === foer; };
+      if(!laesKostKoe().some(erDenne)) continue;   // afløst af en nyere afkrydsning
+      var r = await kostSendPost(k[i]);
+      // Fjern kun denne ene post, så afkrydsninger der er kommet til imens ikke overskrives
+      if(r !== 'koe') skrivKostKoe(laesKostKoe().filter(function(p){ return !erDenne(p); }));
+    }
+  } finally {
+    kostKoeBusy = false;
   }
-  skrivKostKoe(rest);
-  kostKoeBusy = false;
 }
 
 async function kostMarker(r, iso, fulgt){
@@ -2396,9 +2408,10 @@ async function kostMarker(r, iso, fulgt){
   kostIgang++;
   var res = await kostSendPost(post);
   kostIgang--;
-  if(res === 'koe'){
+  // En ældre afkrydsning i køen for samme regel og dag må ikke blive sendt bagefter
+  if(res !== 'fejl'){
     var k = laesKostKoe().filter(function(p){ return !(p.regel_id === post.regel_id && p.dato === post.dato); });
-    k.push(post);
+    if(res === 'koe') k.push(post);
     skrivKostKoe(k);
   } else if(res === 'fejl'){
     hentAlt();   // serveren afviste det: hent det rigtige billede

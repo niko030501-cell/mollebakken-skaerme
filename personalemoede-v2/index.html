@@ -1120,7 +1120,8 @@ try {
 function escapeHtml(str){
   const d = document.createElement('div');
   d.textContent = str == null ? '' : str;
-  return d.innerHTML;
+  // Også " skal escapes, da teksten bruges i attributter som value="…"
+  return d.innerHTML.replace(/"/g, '&quot;');
 }
 
 function visFejlDetalje(praefiks, fejlObjekt){

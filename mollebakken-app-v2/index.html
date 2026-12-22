@@ -2016,7 +2016,8 @@ function bekraeftDialog(titel, tekst, knapTekst){
 function escapeHtml(str){
   const d = document.createElement('div');
   d.textContent = str == null ? '' : str;
-  return d.innerHTML;
+  // Også " skal escapes, da teksten bruges i attributter som value="…"
+  return d.innerHTML.replace(/"/g, '&quot;');
 }
 
 // Ikoner (shared/ikoner.js). HTML-strenge indeholder kun en tom pladsholder
@@ -5452,7 +5453,7 @@ async function opretParagraf104Idé(){
   const { error } = await sb.from('paragraf104_ideer').insert({
     beboer, kategori, beskrivelse,
     oprettet_af: oprettetAf || null,
-    dato: new Date().toISOString().slice(0,10),
+    dato: datoISO(new Date()),
     status: 'Ny'
   });
 
@@ -5496,7 +5497,7 @@ let opgavelisterCache = [];
 let afkrydsningBuffer = {}; // "beboer|opgave" -> status
 
 function datoISOIdag(){
-  return new Date().toISOString().slice(0,10);
+  return datoISO(new Date());
 }
 
 async function hentAfkrydsningsskema(){

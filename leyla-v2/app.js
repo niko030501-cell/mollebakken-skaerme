@@ -137,15 +137,25 @@ async function hent(){
 
 function laesKoe(){ try { return JSON.parse(lagLaes(NOEGLE_KOE) || '[]'); } catch(e){ return []; } }
 
+var koeBusy = false;
+
+// Kun én afsendelse ad gangen (ellers tælles et tryk dobbelt). Køen læses forfra efter
+// hvert svar, så tryk der kommer til imens også bliver sendt og ikke overskrives.
 async function sendKoe(){
-  var koe = laesKoe();
-  if(!koe.length) return;
-  var rest = [];
-  for(var i = 0; i < koe.length; i++){
-    var res = await rpc('pik_ipad_registrer', { p_beboer_id: LEYLA_ID, p_type: koe[i].type, p_tidspunkt: koe[i].t });
-    if(res.fejl === 'ingen_forbindelse') rest.push(koe[i]);   // prøv igen senere
+  if(koeBusy) return;
+  koeBusy = true;
+  try {
+    var koe = laesKoe();
+    while(koe.length){
+      var post = koe[0];
+      var res = await rpc('pik_ipad_registrer', { p_beboer_id: LEYLA_ID, p_type: post.type, p_tidspunkt: post.t });
+      if(res.fejl === 'ingen_forbindelse') return;   // prøv igen senere
+      koe = laesKoe().filter(function(p){ return !(p.type === post.type && p.t === post.t); });
+      lagSkriv(NOEGLE_KOE, koe.length ? JSON.stringify(koe) : null);
+    }
+  } finally {
+    koeBusy = false;
   }
-  lagSkriv(NOEGLE_KOE, rest.length ? JSON.stringify(rest) : null);
 }
 
 function registrer(type){

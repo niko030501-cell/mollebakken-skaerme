@@ -4,9 +4,9 @@
 //   - piktogram-billeder (filnavnene er uuid'er og ændres aldrig)
 //   - skrifttypen (Google Fonts)
 
-const CACHE_NAVN = 'leyla-v2-6';
-const BILLEDE_CACHE = 'leyla-v2-billeder';
-const SKRIFT_CACHE = 'leyla-v2-skrift';
+const CACHE_NAVN = 'leyla-v2-7';
+const BILLEDE_CACHE = 'leyla-v2-billeder-2';   // -2: smider evt. gemte fejlsvar ud
+const SKRIFT_CACHE = 'leyla-v2-skrift-2';
 const BILLEDE_STI = '/storage/v1/object/public/piktogram-billeder/';
 const APP_SKAL = ['./', './index.html', './app.css', './app.js', './manifest.json',
                   './icon-192.png?v=2', './icon-512.png?v=2', './supabase-js.min.js'];
@@ -26,12 +26,13 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Hentes med CORS, så et fejlsvar kan kendes og aldrig bliver gemt som et billede
 function cacheFoerst(event, navn){
   event.respondWith(
     caches.open(navn).then((cache) =>
       cache.match(event.request).then((fundet) =>
-        fundet || fetch(event.request).then((res) => {
-          if(res.ok || res.type === 'opaque') cache.put(event.request, res.clone());
+        fundet || fetch(event.request.url, { mode: 'cors', credentials: 'omit' }).then((res) => {
+          if(res.ok) cache.put(event.request, res.clone());
           return res;
         })
       )
