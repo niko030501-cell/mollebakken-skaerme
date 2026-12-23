@@ -110,7 +110,7 @@
   });
 
   const side = document.getElementById('sideDemo');
-  [['forside','Forside'], ['opgaver','Besked og opgaver'], ['mad','Mad og aktivitet'], ['med','Hvem er du med'], ['rengoering','Rengøring'], ['la2','LA2-planer'], ['p104','§104'], ['pmoede','Personalemøde'], ['skaerm','Beboerskærm']].forEach(function(p, i){
+  [['forside','Forside'], ['opgaver','Besked og opgaver'], ['mad','Mad og aktivitet'], ['med','Hvem er du med'], ['rengoering','Rengøring'], ['p104','§104'], ['pmoede','Personalemøde'], ['skaerm','Beboerskærm']].forEach(function(p, i){
     const b = lav('button', i === 2 ? 'aktiv' : '');
     b.type = 'button';
     b.appendChild(moelleIkon(p[0], { stoerrelse: 22 }));

@@ -1604,21 +1604,6 @@
     </div>
   </div>
 
-  <!-- ============ LA2-PLANER ============ -->
-  <div id="la2" class="side">
-    <header class="sidehoved">
-      <div>
-        <h2 class="sidehovedTitel">LA2-planer</h2>
-        <p class="sidehovedSub">Trivselsplan, tryghedsplan og læringsplan for hver beboer</p>
-      </div>
-    </header>
-    <div class="kommerSnart">
-      <div class="ikon" data-ikon="la2" data-storrelse="40"></div>
-      <p style="margin:0 0 16px;">LA2-planerne åbnes på deres egen side.</p>
-      <a class="knap" href="../la2-v2/" style="display:inline-block;text-decoration:none;">Åbn LA2-planer</a>
-    </div>
-  </div>
-
   <!-- ============ HVEM ER DU MED ============ -->
   <div id="sammenMed" class="side">
     <header class="sidehoved">
@@ -2102,7 +2087,6 @@ const NAV_PUNKTER = [
   { id: 'aktivitet',      side: 'program',        mode: 'aktivitet',  ikon: 'aktivitet', titel: 'Aktivitet', fane: 'program' },
   { id: 'rengoring',      side: 'rengoring',      ikon: 'rengoering', titel: 'Rengøring',       fane: 'rengøring' },
   { id: 'sammenMed',      side: 'sammenMed',      ikon: 'med',        titel: 'Hvem er du med',  fane: 'sammenMed' },
-  { id: 'la2',            side: 'la2',            ikon: 'la2',        titel: 'LA2-planer',      fane: 'la2' },
   { id: 'paragraf104',    side: 'paragraf104',    ikon: 'p104',       titel: '§104',            fane: 'paragraf104' },
   { id: 'personalemoede', side: 'personalemoede', ikon: 'pmoede',     titel: 'Personalemøde',   fane: 'personalemoede' },
   { id: 'traening',       side: 'traening',       ikon: 'aktivitet',  titel: 'Beboerapp',       fane: 'traening' },
@@ -2639,7 +2623,7 @@ const FO_STORE = [
 ];
 
 const FO_GRUPPER = [
-  { titel: 'Beboere',        farve: 'beboere',   punkter: ['sammenMed', 'la2', 'paragraf104'] },
+  { titel: 'Beboere',        farve: 'beboere',   punkter: ['sammenMed', 'paragraf104'] },
   { titel: 'Personale',      farve: 'personale', punkter: ['personalemoede'] },
   { titel: 'Skærme og apps', farve: 'skaerme',   punkter: ['traening', 'skaerm'] }
 ];
@@ -7933,7 +7917,6 @@ const SKAERM_LABELS = {
   afkrydsning: 'Afkrydsning',
   overlap: 'Overlap',
   pmoede: 'Fra sidste p-møde',
-  la2: 'LA2-planer',
   niveau1: 'I huset nu',
   niveau2: 'Andre funktioner',
   niveau3: 'Senere i dag',
