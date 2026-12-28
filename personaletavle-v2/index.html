@@ -313,7 +313,7 @@
     .tjeklisteGrid .listepunkt{ break-inside: avoid; }
 
     /* ---- Beskeder: ét roligt ark med en kolonne pr. navn og tre rækker ----
-       Pas på (Obs, Medicin og alt markeret vigtigt), Husk hver dag (resten), Nyt at læse (Strukturer og mapper).
+       Pas på (Obs og Medicin), Husk hver dag (resten), Nyt at læse (Strukturer og mapper).
        Mål er i --u = 1/1920 af skærmens bredde. JS vælger --k, så teksten er så stor som muligt og ens for alle.
        Beskeder til Huset står i topbjælken (#topHuset), som også har QR-koden. Lyst tema er standard (.lys). */
     :root{ --u: 1px; }
@@ -954,9 +954,10 @@ const BESKED_RÆKKER = [
   { id: 'laes', klasse: 'bLaes', navn: 'Nyt at læse',    ikon: 'M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z' }
 ];
 
-// Rækken findes ud fra det, personalet allerede vælger i appen: emne og "vigtig"
+// Rækken findes ud fra emnet, personalet vælger i appen. "Vigtig" flytter ikke en besked til Pas på
+// (fx en daglig gåtur), men sætter den øverst i sin egen række.
 function beskedRække(v){
-  if(v.vigtig || v.emne === 'obs' || v.emne === 'medicin') return 'pas';
+  if(v.emne === 'obs' || v.emne === 'medicin') return 'pas';
   return v.emne === 'struktur' ? 'laes' : 'husk';
 }
 
