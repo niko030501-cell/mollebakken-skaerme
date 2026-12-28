@@ -312,139 +312,92 @@
     .tjeklisteGrid{ columns: 2; column-gap: 40px; }
     .tjeklisteGrid .listepunkt{ break-inside: avoid; }
 
-    /* ---- Beskeder: én kolonne pr. navn + mørk Huset-bjælke nederst ----
-       Layoutet er tegnet til 1280×720 og skaleres til skærmen med --s (1 "designpixel").
-       JS vælger tekststørrelse (--t, --luft) efter mængden af tekst — aldrig under 20.
-       Alle farver er faste værdier (ikke browserens mørke tilstand). Lyst tema er standard (.lys). */
-    #beskeder{
-      --basis: 1px; --s: var(--basis);
-      --t: 20; --th: 20; --luft: 12;
-      --bg: #1B2A26; --tekst: #FFFFFF; --streg: rgba(255,255,255,0.22);
-      --dato: #B8C4BF; --stille: #B8C4BF;
-      --pille-bg: #FFFFFF; --pille-tekst: #1B2A26;
-      position: relative;
-      font-family: var(--font-sans);
-    }
+    /* ---- Beskeder: ét roligt ark med en kolonne pr. navn og tre rækker ----
+       Pas på (Obs, Medicin og alt markeret vigtigt), Husk hver dag (resten), Nyt at læse (Strukturer og mapper).
+       Mål er i --u = 1/1920 af skærmens bredde. JS vælger --k, så teksten er så stor som muligt og ens for alle.
+       Beskeder til Huset står i topbjælken (#topHuset), som også har QR-koden. Lyst tema er standard (.lys). */
+    :root{ --u: 1px; }
     @supports (width: min(1px, 2px)){
-      #beskeder{ --basis: min(calc(100vw / 1280), calc(100vh / 720)); }
+      :root{ --u: min(calc(100vw / 1920), calc(100vh / 1080)); }
     }
+    body{ --ark: #22302B; --bund: #16201C; --btekst: #FFFFFF; --bstreg: rgba(255,255,255,.18); --bpas: #5A4510; --bmaerke: #FFE39A; --bmaerketekst: #16181D; }
+    body.beskedLys{ --ark: #FFFFFF; --bund: #F4F1EA; --btekst: #16181D; --bstreg: rgba(22,24,29,.1); --bpas: #FFE39A; --bmaerke: #16181D; --bmaerketekst: #FFFFFF; }
+
+    #topHuset{ display: none; }
+    body.paaBeskeder #topbjælke{
+      min-height: calc(var(--u) * 128);
+      padding: calc(var(--u) * 8) calc(var(--u) * 40);
+      gap: calc(var(--u) * 36);
+      border-bottom: 0;
+      background: var(--bund); color: var(--btekst);
+    }
+    body.paaBeskeder .fane-nav{ flex: 0 0 auto; }
+    body.paaBeskeder #topHøjreInfo{ flex: 0 0 auto; margin-left: auto; gap: calc(var(--u) * 32); }
+    body.paaBeskeder #qrBoks{ background: none; padding: 0; gap: calc(var(--u) * 14); }
+    body.paaBeskeder #qrBoks img{ width: calc(var(--u) * 112); height: calc(var(--u) * 112); border-radius: calc(var(--u) * 10); }
+    body.paaBeskeder #qrBoks .qrTekst{ font-size: calc(var(--u) * 20); max-width: none; color: var(--btekst); }
+    body.paaBeskeder #dato{ font-size: calc(var(--u) * 24); text-transform: none; letter-spacing: 0; color: var(--btekst); }
+    body.paaBeskeder #ur{ font-size: calc(var(--u) * 60); line-height: 1; color: var(--btekst); }
+    body.paaBeskeder #topHuset.harBeskeder{
+      --k: 1;
+      flex: 1 1 auto; min-width: 0;
+      display: flex; align-items: center;
+      font-size: calc(var(--u) * 27 * var(--k)); font-weight: 600; line-height: 1.2;
+    }
+    #topHuset b{ flex: 0 0 auto; font-weight: 800; margin-right: calc(var(--u) * 22); }
+    #topHuset ul{ flex: 1 1 auto; min-width: 0; display: grid; list-style: none; row-gap: calc(var(--u) * 6); }
+    #topHuset li{ min-width: 0; padding: 0 calc(var(--u) * 20); border-left: 2px solid var(--bstreg); overflow-wrap: break-word; }
+
     #beskeder.side{
       overflow: hidden;
-      background: var(--bg);
-      color: var(--tekst);
-      padding: calc(var(--s) * 24) calc(var(--s) * 40);
-      gap: calc(var(--s) * 14);
+      background: var(--bund); color: var(--btekst);
+      padding: 0 calc(var(--u) * 32) calc(var(--u) * 28);
     }
-    #beskeder.lys{
-      --bg: #F6F3EB; --tekst: #1F2A24; --streg: #D9D3C4;
-      --dato: #5B6660; --stille: #5B6660;
-      --pille-bg: #1F2A24; --pille-tekst: #FFFFFF;
-    }
-
-    .bTop{
-      flex: 0 0 auto;
-      display: flex; justify-content: space-between; align-items: baseline;
-    }
-    .bTitel{ font-size: calc(var(--s) * 34); font-weight: 800; line-height: 1.1; }
-    .bDato{ font-size: calc(var(--s) * 20); font-weight: 500; color: var(--dato); }
-
     #beskederContainer{
-      flex: 1; min-height: 0;
+      --k: 1; --p: 1;
+      flex: 1 1 0; min-height: 0;
       display: flex; flex-direction: column;
       overflow: hidden;
+      background: var(--ark);
+      border-radius: calc(var(--u) * 28);
     }
-    #beskederContainer > * + *{ margin-top: calc(var(--s) * 16); }
-
-    /* Fem kolonner af lige bredde */
-    .bKolonner{
-      flex: 1 1 auto; min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      grid-template-rows: minmax(0, 1fr);
-      column-gap: calc(var(--s) * 20);
-    }
-    .bKol{ min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-    .bKolHoved{
-      flex: 0 0 auto; box-sizing: border-box;
-      height: calc(var(--s) * 72);
-      border-radius: calc(var(--s) * 14);
-      padding: 0 calc(var(--s) * 14);
-      display: flex; align-items: center; justify-content: space-between;
-      column-gap: calc(var(--s) * 8);
-    }
-    .bKolNavn{ min-width: 0; flex: 1 1 auto; }
-    .bKolNavnTekst{
-      font-size: calc(var(--s) * 28); font-weight: 800; line-height: 1.1;
+    .bRk{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .bNavne{ flex: 0 0 auto; }
+    .bNavn{
+      min-width: 0; padding: calc(var(--u) * 15) calc(var(--u) * 28);
+      font-size: calc(var(--u) * 40); font-weight: 800; line-height: 1.05;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .bFortsat{ font-size: calc(var(--s) * 14); font-weight: 700; line-height: 1.2; opacity: .9; }
-    .bAntal{ flex: 0 0 auto; font-size: calc(var(--s) * 24); font-weight: 800; }
-    .bKolBody{ flex: 1 1 auto; min-height: 0; overflow: hidden; }
-    .bKolInde{ min-width: 0; }
-    .bIngen{ font-size: calc(var(--s) * 20); color: var(--stille); padding-top: calc(var(--s) * 14); }
-
-    /* En besked: ikon-firkant + emne + mærker, derefter teksten */
-    .bBesked{
-      min-width: 0;
-      padding: calc(var(--s) * var(--luft)) 0;
-      --navnefarve: var(--lys); --ikonbg: #FFFFFF; --ikonfarve: var(--staerk);
+    .bAfsnit{ flex: 0 0 auto; padding: calc(var(--u) * 20 * var(--p)) 0 calc(var(--u) * 22 * var(--p)); }
+    .bAfsnit h2{
+      display: flex; align-items: center;
+      padding: 0 calc(var(--u) * 28) calc(var(--u) * 6);
+      font-size: calc(var(--u) * 27); font-weight: 800; line-height: 1.1;
     }
-    .bBesked + .bBesked{ border-top: 1px solid var(--streg); }
-    #beskeder.lys .bKol .bBesked{ --navnefarve: var(--moerk); --ikonbg: var(--staerk); --ikonfarve: #FFFFFF; }
-    .bMeta{ display: flex; flex-wrap: wrap; align-items: center; column-gap: calc(var(--s) * 8); row-gap: calc(var(--s) * 4); }
-    .bIkon{
-      flex: 0 0 auto;
-      width: calc(var(--s) * 26); height: calc(var(--s) * 26);
-      border-radius: calc(var(--s) * 7);
-      background: var(--ikonbg);
-      display: flex; align-items: center; justify-content: center;
+    .bAfsnit h2 svg{ flex: 0 0 auto; width: calc(var(--u) * 36); height: calc(var(--u) * 36); margin-right: calc(var(--u) * 12); }
+    .bAfsnit ul{ min-width: 0; list-style: none; padding: 0 calc(var(--u) * 28); }
+    .bAfsnit ul + ul{ border-left: 2px solid var(--bstreg); }
+    .bAfsnit li{
+      padding: calc(var(--u) * 9 * var(--k)) 0;
+      font-size: calc(var(--u) * 30 * var(--k)); font-weight: 500; line-height: 1.18;
+      overflow-wrap: break-word;
     }
-    .bIkon svg{ width: calc(var(--s) * 16); height: calc(var(--s) * 16); stroke: var(--ikonfarve); }
-    .bEmne{
-      min-width: 0; flex: 0 1 auto;
-      font-size: calc(var(--s) * 14); font-weight: 800; line-height: 1.15; letter-spacing: .04em;
-      text-transform: uppercase; color: var(--navnefarve); overflow-wrap: anywhere;
+    .bAfsnit li + li{ border-top: 2px solid var(--bstreg); }
+    .bPas{ background: var(--bpas); }
+    .bPas li{ font-size: calc(var(--u) * 34 * var(--k)); font-weight: 700; line-height: 1.14; }
+    .bHusk{ flex: 1 1 auto; }
+    .bLaes li{ font-size: calc(var(--u) * 27 * var(--k)); }
+    .bHusk + .bLaes{ border-top: 2px solid var(--bstreg); }
+    .bTag{
+      display: inline-block; vertical-align: .12em;
+      margin-right: calc(var(--u) * 8); padding: calc(var(--u) * 1) calc(var(--u) * 11);
+      border-radius: 99px;
+      background: var(--bmaerke); color: var(--bmaerketekst);
+      font-size: .7em; font-weight: 800; line-height: 1.25; white-space: nowrap;
     }
-    .bMaerker{ margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--s) * 4); }
-    .bTid, .bNy, .bVigtigt{
-      display: inline-block;
-      font-size: calc(var(--s) * 12); font-weight: 800; line-height: 1.2; letter-spacing: .04em;
-      padding: calc(var(--s) * 3) calc(var(--s) * 8);
-      border-radius: calc(var(--s) * 8);
-      white-space: nowrap;
-    }
-    .bTid{ background: var(--pille-bg); color: var(--pille-tekst); }
-    .bNy{ background: #FACC15; color: #1A1A1A; }
-    .bVigtigt{ background: #FB923C; color: #1A1A1A; }
-    #beskeder.lys .bVigtigt{ background: #F2B84B; color: #2A1D00; }
-    .bTekst{
-      margin-top: calc(var(--s) * 6);
-      font-size: calc(var(--s) * var(--t)); font-weight: 400; line-height: 1.3;
-      min-width: 0; overflow-wrap: break-word;
-    }
-    .bBesked.fortsatTekst .bTekst{ margin-top: 0; }
-    .bFil{ margin-top: calc(var(--s) * 6); }
-    .bBesked .filKnap{
-      font-size: calc(var(--s) * 16);
-      padding: calc(var(--s) * 3) calc(var(--s) * 7);
-    }
-
-    /* Huset-bjælken: altid mørk, hvid tekst, beskederne side om side i op til 3 kolonner */
-    .bHuset{
-      flex: 0 0 auto; box-sizing: border-box;
-      background: #1F2A24; color: #FFFFFF;
-      border-radius: calc(var(--s) * 18);
-      padding: calc(var(--s) * 14) calc(var(--s) * 24);
-      display: flex; align-items: flex-start; column-gap: calc(var(--s) * 24);
-      overflow: hidden;
-      --pille-bg: #FFFFFF; --pille-tekst: #1F2A24; --streg: rgba(255,255,255,0.25);
-    }
-    #beskeder:not(.lys) .bHuset{ background: #0E1815; border: 1px solid rgba(255,255,255,0.25); }
-    .bHusetInde{ flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; column-gap: calc(var(--s) * 24); }
-    .bHusetLabel{ flex: 0 0 auto; font-size: calc(var(--s) * 28); font-weight: 800; line-height: 1.1; color: #FFFFFF; padding-top: calc(var(--s) * 4); }
-    .bHusetBesk{ flex: 1 1 auto; min-width: 0; display: grid; column-gap: calc(var(--s) * 28); row-gap: calc(var(--s) * 4); }
-    .bHuset .bBesked{ padding: calc(var(--s) * 4) 0; border-top: 0; }
-    .bHuset .bTekst{ font-size: calc(var(--s) * var(--th)); }
+    .bFil{ margin-top: calc(var(--u) * 6); }
+    .bFil .filKnap{ font-size: .8em; padding: calc(var(--u) * 4) calc(var(--u) * 10); }
+    .bIngen{ padding: calc(var(--u) * 28); font-size: calc(var(--u) * 30); }
 
 
     /* ---- Loading ---- */
@@ -485,10 +438,12 @@
     <button id="btnPmoede" onclick="visSide('pmoede')" style="display:none;">P-møde</button>
   </nav>
 
+  <!-- Beskeder til Huset, kun på fanen Beskeder (fyldes af tilpasBeskedRækker) -->
+  <div id="topHuset"></div>
+
   <div id="topHøjreInfo">
     <div id="qrBoks">
-      <img src="https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=https%3A%2F%2Fniko030501-cell.github.io%2Fmollebakken-skaerme%2Fmollebakken-app-v2%2F"
-           alt="QR-kode">
+      <img src="qr-app.svg" alt="QR-kode til Møllebakken app">
       <span class="qrTekst">Scan for at åbne<br>Møllebakken app</span>
     </div>
     <div id="datoUr">
@@ -502,8 +457,7 @@
 
 <!-- ==================== BESKEDER ==================== -->
 
-<div id="beskeder" class="side active lys">
-  <div class="bTop"><div class="bTitel">Beskeder</div><div class="bDato" id="beskedDato"></div></div>
+<div id="beskeder" class="side active">
   <div id="beskederContainer">
     <div class="loading">Henter beskeder...</div>
   </div>
@@ -619,6 +573,7 @@ function visSide(side){
   if(knap) knap.classList.add('aktiv');
 
   aktuelSide = side;
+  document.body.classList.toggle('paaBeskeder', side === 'beskeder');
 
   // Beskeder/Dagsplan har typisk allerede data fra det periodiske hent-kald —
   // de skal bare måles igen nu de reelt er synlige (display:none giver 0 i
@@ -707,8 +662,8 @@ function tilpasAlleKolonner(containerId){
 
 // ---- BESKEDER ----
 
-// Én kolonne pr. beboer med beskederne under hinanden (emne som lille farvet ikon),
-// og en mørk HUSET-bjælke nederst. Udløbne beskeder (fjernes_efter passeret, lokal tid) vises ikke.
+// Én kolonne pr. beboer og tre rækker (se beskedRække); beskeder til Huset står i topbjælken.
+// Udløbne beskeder (fjernes_efter passeret, lokal tid) vises ikke.
 // Opdateres hvert 60. sekund (se setInterval nederst) — ingen realtime-abonnement.
 
 const BESKED_DAGE_KORT = ['SØN', 'MAN', 'TIR', 'ONS', 'TOR', 'FRE', 'LØR'];
@@ -845,7 +800,7 @@ function lavFilKnap(beskedId, filNavn){
 }
 
 function synligeFilKnapper(){
-  return Array.prototype.filter.call(document.querySelectorAll('#beskeder .filKnap'), function(k){ return !k.hidden; });
+  return Array.prototype.filter.call(document.querySelectorAll('#topHuset .filKnap, #beskeder .filKnap'), function(k){ return !k.hidden; });
 }
 
 function forlængFilPause(){
@@ -940,19 +895,17 @@ function beskedTilVisning(r, nu){
     emne: emneFind(r.emne).id,
     vigtig: !!r.vigtig || r.prioritet === 'Rød',
     tid: beskedTidMaerke(r),
-    ny: (nu.getTime() - new Date(r.created_at).getTime()) < 48 * 3600 * 1000,
+    ny: (nu.getTime() - new Date(r.created_at).getTime()) < 72 * 3600 * 1000,
     oprettet: new Date(r.created_at).getTime(),
     fil: r.fil_sti ? (r.fil_navn || 'Vedhæftet fil') : null
   };
 }
 
-// ---- Beskeder: én kolonne pr. navn ----
-// Kolonnerne følger tavlens rækkefølge (beboereTavle). En besked til flere beboere står under hvert navn;
-// hører den også til Huset, står den også i Huset-bjælken. I hver kolonne: VIGTIGT først, derefter nyeste først.
-// Alt står altid samlet på én skærm, aldrig i sider. Hver kolonne (og Huset-bjælken) får automatisk den største
-// tekststørrelse, der passer (zoom), så intet klippes. Skærmen er ikke touch, så der scrolles aldrig.
+// ---- Beskeder: én kolonne pr. navn, tre rækker ----
+// Kolonnerne følger tavlens rækkefølge (beboereTavle). En besked til flere beboere står under hvert navn.
+// I hver rude: vigtige først, derefter nyeste først. Alt står altid på én skærm, og der scrolles aldrig:
+// teksten bliver så stor, som der er plads til, og er lige stor for alle.
 
-const BESKED_MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
 let beskedUdseende = 'lys';     // 'lys' (standard) eller 'moerk', læses fra app_indstillinger ved hver polling
 let beskedAlle = [];            // beskeder klar til visning (beskedTilVisning)
 
@@ -961,11 +914,6 @@ function lavEl(tag, klasse, tekst){
   if(klasse) e.className = klasse;
   if(tekst != null) e.textContent = tekst;
   return e;
-}
-
-function opdaterBeskedDato(){
-  const nu = new Date();
-  document.getElementById('beskedDato').textContent = UGEDAGE[nu.getDay()] + ' ' + nu.getDate() + '. ' + BESKED_MAANEDER[nu.getMonth()];
 }
 
 // Beboerens farve: fra databasen (#rrggbb), ellers tokens (--lars osv.), ellers grå
@@ -991,7 +939,7 @@ function beskedLuminans(hex){
 
 // Hvid tekst på farvefeltet, medmindre farven er så lys, at kontrasten bliver for lav
 function beskedHovedTekst(hex){
-  return 1.05 / (beskedLuminans(hex) + 0.05) >= 3.5 ? '#FFFFFF' : '#1F2A24';
+  return 1.05 / (beskedLuminans(hex) + 0.05) >= 3 ? '#FFFFFF' : '#1F2A24';
 }
 
 function beskedSorter(liste){
@@ -1000,121 +948,117 @@ function beskedSorter(liste){
   });
 }
 
-function beskedData(){
-  return {
-    kol: beboereTavle.map(function(b){
-      return beskedSorter(beskedAlle.filter(function(v){ return v.beboere.indexOf(b.navn) !== -1; }));
-    }),
-    huset: beskedSorter(beskedAlle.filter(function(v){ return v.beboere.indexOf('Huset') !== -1; }))
-  };
+const BESKED_RÆKKER = [
+  { id: 'pas',  klasse: 'bPas',  navn: 'Pas på',         ikon: 'm21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4M12 17h.01' },
+  { id: 'husk', klasse: 'bHusk', navn: 'Husk hver dag',  ikon: 'M20 6 9 17l-5-5' },
+  { id: 'laes', klasse: 'bLaes', navn: 'Nyt at læse',    ikon: 'M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z' }
+];
+
+// Rækken findes ud fra det, personalet allerede vælger i appen: emne og "vigtig"
+function beskedRække(v){
+  if(v.vigtig || v.emne === 'obs' || v.emne === 'medicin') return 'pas';
+  return v.emne === 'struktur' ? 'laes' : 'husk';
+}
+
+function beskederTil(navn){
+  return beskedSorter(beskedAlle.filter(function(v){ return v.beboere.indexOf(navn) !== -1; }));
 }
 
 function lavBesked(v){
-  const e = emneFind(v.emne);
-  const række = lavEl('div', 'bBesked' + (v.fortsatTekst ? ' fortsatTekst' : ''));
-  række.style.setProperty('--staerk', e.staerk);
-  række.style.setProperty('--lys', e.lys);
-  række.style.setProperty('--moerk', e.moerk);
-  if(!v.fortsatTekst){
-    const meta = lavEl('div', 'bMeta');
-    const firkant = lavEl('span', 'bIkon');
-    firkant.appendChild(emneIkon(e.id, 16, e.staerk));
-    meta.appendChild(firkant);
-    meta.appendChild(lavEl('span', 'bEmne', e.navn));
-    const maerker = lavEl('span', 'bMaerker');
-    if(v.vigtig) maerker.appendChild(lavEl('span', 'bVigtigt', 'VIGTIGT'));
-    if(v.tid) maerker.appendChild(lavEl('span', 'bTid', v.tid));
-    if(v.ny) maerker.appendChild(lavEl('span', 'bNy', 'NY'));
-    if(maerker.childNodes.length > 0) meta.appendChild(maerker);
-    række.appendChild(meta);
-  }
-  række.appendChild(lavEl('div', 'bTekst', v.titel));
+  const li = lavEl('li');
+  if(v.ny) li.appendChild(lavEl('span', 'bTag', 'Nyt'));
+  if(v.tid) li.appendChild(lavEl('span', 'bTag', v.tid));
+  li.appendChild(document.createTextNode(String(v.titel || '').replace(/kl\. (?=\d)/g, 'kl.\u00a0')));
   if(v.fil){
     const fil = lavEl('div', 'bFil');
     fil.appendChild(lavFilKnap(v.id, v.fil));
-    række.appendChild(fil);
+    li.appendChild(fil);
   }
-  return række;
+  return li;
 }
 
-function lavKolonne(b, liste, total, fortsat){
-  const kol = lavEl('div', 'bKol');
-  const hex = beskedHexFarve(b);
-  const hoved = lavEl('div', 'bKolHoved');
-  hoved.style.background = hex;
-  hoved.style.color = beskedHovedTekst(hex);
-  const navn = lavEl('div', 'bKolNavn');
-  navn.appendChild(lavEl('div', 'bKolNavnTekst', b.navn));
-  if(fortsat) navn.appendChild(lavEl('div', 'bFortsat', '(fortsat)'));
-  hoved.appendChild(navn);
-  hoved.appendChild(lavEl('div', 'bAntal', String(total)));
-  kol.appendChild(hoved);
-  const body = lavEl('div', 'bKolBody');
-  const inde = lavEl('div', 'bKolInde');
-  if(total === 0) inde.appendChild(lavEl('div', 'bIngen', 'Ingen beskeder'));
-  liste.forEach(function(v){ inde.appendChild(lavBesked(v)); });
-  body.appendChild(inde);
-  kol.appendChild(body);
-  return kol;
+function lavBeskedListe(liste){
+  const ul = lavEl('ul');
+  liste.forEach(function(v){ ul.appendChild(lavBesked(v)); });
+  return ul;
 }
 
-function lavHuset(liste, antalKol){
-  const bar = lavEl('div', 'bHuset');
-  const inde = lavEl('div', 'bHusetInde');
-  inde.appendChild(lavEl('div', 'bHusetLabel', 'Huset'));
-  const grid = lavEl('div', 'bHusetBesk');
-  grid.style.gridTemplateColumns = 'repeat(' + Math.max(1, antalKol) + ', minmax(0, 1fr))';
-  liste.forEach(function(v){ grid.appendChild(lavBesked(v)); });
-  inde.appendChild(grid);
-  bar.appendChild(inde);
-  return bar;
+function lavRækkeIkon(d){
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const attr = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+  Object.keys(attr).forEach(function(n){ svg.setAttribute(n, attr[n]); });
+  const sti = document.createElementNS(NS, 'path');
+  sti.setAttribute('d', d);
+  svg.appendChild(sti);
+  return svg;
 }
 
-// Finder den største skalering (zoom) af indholdet, der stadig passer i maks pixels højde.
-// Indholdet tegnes i designstørrelse (zoom 1 = tekst på 20 designpixler) og må vokse op til hoej.
-// Skaleringen mindsker også ikon, mærker og afstande, så hele kolonnen følger med.
-const BESKED_ZOOM_MIN = 0.4;
-function tilpasZoom(inde, maks, hoej){
-  const h = function(z){ inde.style.zoom = String(z); return inde.getBoundingClientRect().height; };
-  if(h(hoej) <= maks + 0.5) return;
-  let lav = BESKED_ZOOM_MIN, top = hoej, bedst = BESKED_ZOOM_MIN;
-  for(let i = 0; i < 9; i++){
-    const mid = (lav + top) / 2;
-    if(h(mid) <= maks + 0.5){ bedst = mid; lav = mid; } else { top = mid; }
+function visHusetITop(){
+  const top = document.getElementById('topHuset');
+  const liste = beskederTil('Huset');
+  top.textContent = '';
+  top.classList.toggle('harBeskeder', liste.length > 0);
+  if(liste.length === 0) return;
+  const ul = lavBeskedListe(liste);
+  ul.style.gridTemplateColumns = 'repeat(' + Math.min(3, liste.length) + ', minmax(0, 1fr))';
+  top.appendChild(lavEl('b', null, 'Huset'));
+  top.appendChild(ul);
+  // Hold topbjælken lav: mindre tekst ved mange Huset-beskeder. Er der stadig ikke plads, vokser bjælken.
+  const maks = document.getElementById('qrBoks').getBoundingClientRect().height;
+  for(let k = 1; k > 0.64; k -= 0.06){
+    top.style.setProperty('--k', k.toFixed(2));
+    if(ul.getBoundingClientRect().height <= maks) break;
   }
-  inde.style.zoom = String(bedst);
 }
 
 function tilpasBeskedRækker(){
   const c = document.getElementById('beskederContainer');
   if(!c || c.clientHeight === 0) return;   // siden er ikke synlig — måles igen når den vises
 
-  document.getElementById('beskeder').classList.toggle('lys', beskedUdseende === 'lys');
+  document.body.classList.toggle('beskedLys', beskedUdseende === 'lys');
+  visHusetITop();
 
-  const data = beskedData();
   c.textContent = '';
-  const rækker = lavEl('div', 'bKolonner');
-  beboereTavle.forEach(function(b, i){
-    rækker.appendChild(lavKolonne(b, data.kol[i], data.kol[i].length, false));
+  const kolonner = 'repeat(' + beboereTavle.length + ', minmax(0, 1fr))';
+  const navne = lavEl('div', 'bRk bNavne');
+  navne.style.gridTemplateColumns = kolonner;
+  beboereTavle.forEach(function(b){
+    const hex = beskedHexFarve(b);
+    const navn = lavEl('div', 'bNavn', b.navn);
+    navn.style.background = hex;
+    navn.style.color = beskedHovedTekst(hex);
+    navne.appendChild(navn);
   });
-  c.appendChild(rækker);
+  c.appendChild(navne);
 
-  // Huset-bjælken først (højst 45 % af højden), derefter får hver kolonne den største tekst, der passer i resten
-  if(data.huset.length > 0){
-    const bar = lavHuset(data.huset, Math.min(3, data.huset.length));
-    c.appendChild(bar);
-    const loft = c.clientHeight * 0.45;
-    const polstring = bar.getBoundingClientRect().height - bar.firstChild.getBoundingClientRect().height;
-    tilpasZoom(bar.firstChild, loft - polstring, 1);
-  }
-  Array.prototype.forEach.call(c.querySelectorAll('.bKolBody'), function(body){
-    tilpasZoom(body.firstChild, body.clientHeight, 1.2);
+  const prBeboer = beboereTavle.map(function(b){ return beskederTil(b.navn); });
+  BESKED_RÆKKER.forEach(function(r){
+    const ruder = prBeboer.map(function(liste){ return liste.filter(function(v){ return beskedRække(v) === r.id; }); });
+    if(!ruder.some(function(liste){ return liste.length > 0; })) return;
+    const afsnit = lavEl('section', 'bAfsnit ' + r.klasse);
+    const h = lavEl('h2');
+    h.appendChild(lavRækkeIkon(r.ikon));
+    h.appendChild(document.createTextNode(r.navn));
+    afsnit.appendChild(h);
+    const rk = lavEl('div', 'bRk');
+    rk.style.gridTemplateColumns = kolonner;
+    ruder.forEach(function(liste){ rk.appendChild(lavBeskedListe(liste)); });
+    afsnit.appendChild(rk);
+    c.appendChild(afsnit);
   });
+  if(c.childNodes.length === 1) c.appendChild(lavEl('div', 'bIngen', 'Ingen beskeder'));
+
+  // Så stor tekst som muligt, ens for alle
+  for(let k = 1.2; k > 0.28; k -= 0.04){
+    c.style.setProperty('--p', Math.min(1, k / 0.8).toFixed(2));
+    c.style.setProperty('--k', k.toFixed(2));
+    if(c.scrollHeight <= c.clientHeight + 1) break;
+  }
 }
 
 function visBeskeder(data){
   const nu = new Date();
-  opdaterBeskedDato();
   beskedAlle = data.map(function(r){ return beskedTilVisning(r, nu); }).filter(function(v){ return v; });
 
   // Er intet ændret (typisk hvert 60. sek.), rører vi slet ikke ved siden —
