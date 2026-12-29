@@ -6,7 +6,7 @@
 // Kalenderbilleder (Canva) har samme filnavn, når kalenderen rettes, så de
 // hentes netværk først og caches kun som offline-fallback.
 
-const CACHE_NAVN = 'beboer-v2-17';
+const CACHE_NAVN = 'beboer-v2-18';
 const BILLEDE_CACHE = 'beboer-v2-billeder';
 const BILLEDE_STI = '/storage/v1/object/public/ovelse-billeder/';
 const KALENDER_STI = '/storage/v1/object/public/aktivitet-billeder/plakater/';
@@ -25,7 +25,7 @@ const APP_SKAL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAVN).then((cache) => cache.addAll(APP_SKAL)));
+  event.waitUntil(caches.open(CACHE_NAVN).then((cache) => cache.addAll(APP_SKAL.map((u) => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -80,8 +80,9 @@ self.addEventListener('fetch', (event) => {
   // Kun egne filer caches (ikke personalebilleder fra andre domæner)
   if (url.origin !== self.location.origin) return;
 
+  // no-cache: spørg altid serveren, om filen er ny (ellers kan browseren gemme den gamle i 10 minutter)
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const kopi = res.clone();

@@ -1,0 +1,52 @@
+/* Beboerapp: vælg beboer, ret, og se skærmen imens */
+.baBeboere{ margin-bottom:14px; }
+.baIkkeVist{ background:var(--ny-gul); color:var(--ny-sort); font-size:12px; font-weight:800; padding:3px 8px; border-radius:8px; }
+.baFaner{ display:flex; background:#EAE6DD; border-radius:12px; padding:3px; gap:3px; margin-bottom:16px; }
+.baFane{ flex:1 1 0; min-width:0; min-height:46px; border-radius:10px; background:none; color:var(--ny-sort); font-size:15px; font-weight:700; padding:0 4px; }
+.baFane.valgt{ background:var(--ny-sort); color:#fff; }
+.baTitel{ margin:14px 0 4px; }
+.baFaelles{ margin-top:32px; }
+.baTilbage{ margin-bottom:16px; }
+.baNote{ margin-top:12px; }
+
+.baPunkt{ background:#fff; border:1px solid var(--ny-streg); border-radius:16px; padding:12px; margin-bottom:10px; }
+.baPunktTop{ display:flex; gap:8px; margin-bottom:10px; }
+.baPunktTop input{ min-height:48px; font-size:16px; border-radius:10px; margin:0; }
+.baPunktTop .baTid{ flex:0 0 112px; width:112px; padding:0 8px; font-weight:700; }
+.baPunktTop .baTekst{ flex:1 1 0; min-width:0; }
+.baFjern{ flex:0 0 48px; min-height:48px; border-radius:10px; background:#fff; color:var(--ny-roed); border:1.5px solid var(--ny-streg); display:flex; align-items:center; justify-content:center; }
+.baTilfoej{ width:100%; min-height:52px; justify-content:center; }
+
+.baBjaelke{
+  position:sticky; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:20; margin-top:16px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 14px;
+  background:#fff; border:2px solid var(--ny-sort); border-radius:16px;
+}
+.baBjaelke[hidden], .baSkaerm[hidden], .baSeKnap[hidden]{ display:none; }
+.baBjaelkeTekst{ flex:1 1 180px; font-size:15px; font-weight:700; }
+.baBjaelke .bsKnap{ min-height:48px; padding:0 16px; }
+@media (min-width:900px){ .baBjaelke{ bottom:16px; } }
+
+.baSeKnap{ width:100%; min-height:48px; margin-bottom:16px; border-radius:12px; background:#fff; color:var(--ny-sort); border:1.5px solid var(--ny-sort); font-size:16px; font-weight:700; }
+.baSkaermTitel{ margin:0; font-size:16px; font-weight:800; }
+.baSkaermHoved{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.baLuk{ min-height:44px; padding:0 16px; border-radius:10px; background:var(--ny-sort); color:#fff; font-size:15px; font-weight:700; }
+.baTelefon{ overflow:hidden; background:#fff; border:8px solid var(--ny-sort); border-radius:30px; }
+.baTelefon iframe{ display:block; border:0; }
+
+/* Telefon og tablet: skærmen lægges oven på siden */
+@media (max-width:1199px){
+  .baSkaerm{ display:none; }
+  .baSkaerm.aaben{ display:flex; flex-direction:column; position:fixed; inset:0; z-index:1500; padding:12px; background:#FBF7EF; }
+  .baTelefon{ flex:1; min-height:0; width:100%; max-width:430px; margin:0 auto; }
+  .baTelefon iframe{ width:100%; height:100%; }
+}
+/* Computer: skærmen står ved siden af */
+@media (min-width:1200px){
+  #traening.side{ max-width:1240px; }
+  .trRamme.medSkaerm{ display:grid; grid-template-columns:minmax(0, 1fr) 316px; gap:28px; align-items:start; }
+  .baSeKnap, .baLuk{ display:none; }
+  .baSkaerm{ position:sticky; top:16px; }
+  .baTelefon{ width:316px; height:min(656px, calc(100vh - 80px)); }
+  .baTelefon iframe{ width:375px; height:125%; transform:scale(.8); transform-origin:0 0; }
+}

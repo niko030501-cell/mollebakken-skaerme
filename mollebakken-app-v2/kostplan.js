@@ -299,6 +299,7 @@ async function kostHent(){
     try { await kostHentUrls(); } catch(e){ console.error(e); }
   }
   if(aktuelSide === 'traening' && trMode === 'kostplan') trTegn();
+  else baSendTilSkaerm();
 }
 
 // ---------- Listen ----------
@@ -314,24 +315,10 @@ function kostTegn(rod){
     }
     return;
   }
-  if(!kost.borger || !beboereListe.some(function(b){ return b.id === kost.borger; })){
-    kost.borger = beboereListe.length > 0 ? beboereListe[0].id : '';
-  }
+  kost.borger = trFilterBeboer;   // beboeren vælges øverst på siden (beboerapp.js)
 
   const intro = trEl('div', 'kort');
-  intro.appendChild(trEl('h3', null, 'Kostplan'));
-  intro.appendChild(trEl('p', 'trMeta', 'Vælg en borger. Planen vises kun på borgerens egen telefon, aldrig på en fælles skærm.'));
-  const chips = trEl('div', 'trChips');
-  chips.style.marginTop = '10px';
-  beboereListe.forEach(function(b){
-    const valgt = b.id === kost.borger;
-    const k = trEl('button', 'knap trChip' + (valgt ? ' til' : ''), b.navn);
-    k.type = 'button';
-    k.setAttribute('aria-pressed', valgt ? 'true' : 'false');
-    k.addEventListener('click', function(){ kost.borger = b.id; kost.kopiAaben = false; trTegn(); });
-    chips.appendChild(k);
-  });
-  intro.appendChild(chips);
+  intro.appendChild(trEl('p', 'trMeta', 'Planen vises kun på beboerens egen telefon, aldrig på en fælles skærm.'));
   rod.appendChild(intro);
 
   const navn = kostBorgerNavn(kost.borger);

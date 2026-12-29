@@ -51,10 +51,18 @@ function lav(tag, klasse, tekst){
   return e;
 }
 
+// Prøvetilstand: personalets app viser denne app i en ramme (?proeve=1) og sender selv indholdet.
+// Her læses og skrives intet på enheden, og ingen beboerfunktion kaldes i databasen.
+var erProeve = /[?&]proeve=1(&|$)/.test(window.location.search);
+var proeveLager = {};
+var proeveData = null;
+
 function lagLaes(noegle){
+  if(erProeve) return noegle in proeveLager ? proeveLager[noegle] : null;
   try { return localStorage.getItem(noegle); } catch(e){ return null; }
 }
 function lagSkriv(noegle, v){
+  if(erProeve){ proeveLager[noegle] = v == null ? null : String(v); return; }
   try { if(v == null) localStorage.removeItem(noegle); else localStorage.setItem(noegle, v); } catch(e){ /* ignorer */ }
 }
 
@@ -374,7 +382,51 @@ function paaArbejdeNu(raekker, skjulte, nu){
 
 // ---------- Netværk ----------
 
+async function proeveSvar(navn, args){
+  if(!proeveData) return { fejl: 'ingen_forbindelse' };
+  if(navn === 'beboer_hent_programmer') return { data: proeveData.programmer };
+  if(navn === 'beboer_min_dag') return { data: proeveData.dagsplan };
+  if(navn === 'beboer_synlighed') return { data: proeveData.fra };
+  if(navn === 'beboer_kost_hent') return { data: { regler: proeveData.kostRegler, afkrydsning: [] } };
+  if(navn === 'beboer_madplan' && sb){
+    var res = await sb.from('madplan').select('dag,ret').eq('uge_start', args.p_uge_start);
+    return res.error ? { fejl: 'fejl' } : { data: res.data };
+  }
+  return { data: [] };   // alt andet (fx gem) gør ingenting
+}
+
+function startProeve(){
+  if(window.parent === window) return;
+  window.addEventListener('message', function(e){
+    if(e.origin !== window.location.origin || e.source !== window.parent) return;
+    if(!e.data || e.data.type !== 'beboer-proeve') return;
+    var d = e.data.data;
+    var nyBeboer = !proeveData || proeveData.navn !== d.navn;
+    if(nyBeboer || proeveData.tema !== d.tema) S.tema = TEMAER[d.tema] ? d.tema : 'standard';
+    proeveData = d;
+    S.token = 'proeve';
+    S.navn = d.navn;
+    S.programmer = d.programmer;
+    S.dagsplan = d.dagsplan;
+    S.kostRegler = d.kostRegler;
+    S.kostUrls = d.kostUrls;
+    S.modulerFra = {};
+    d.fra.forEach(function(k){ S.modulerFra[k] = true; });
+    if(nyBeboer){
+      proeveLager = {};
+      S.fane = 'hjem';
+      S.visMad = false;
+      S.kostAfkryds = {};
+      if(S.flow) stopFlow();
+      hentAlt();
+    }
+    if(!S.flow) tegn();
+  });
+  window.parent.postMessage({ type: 'beboer-proeve-klar' }, window.location.origin);
+}
+
 async function rpc(navn, args){
+  if(erProeve) return proeveSvar(navn, args);
   if(!sb) return { fejl: 'ingen_forbindelse' };
   try {
     var res = await sb.rpc(navn, args || {});
@@ -453,6 +505,7 @@ async function logind(navn, kode){
 }
 
 async function logud(){
+  if(erProeve) return;
   if(S.token) await rpc('beboer_logud', { p_token: S.token });
   logUdLokalt('');
 }
@@ -2591,7 +2644,7 @@ function kostAlleStier(){
 
 var kostUrlBusy = false;
 async function kostHentUrler(){
-  if(kostUrlBusy || !S.token) return;
+  if(kostUrlBusy || !S.token || erProeve) return;
   var alle = kostAlleStier();
   var gammel = Date.now() - S.kostUrlTid > 50 * 60 * 1000;
   var mangler = gammel ? alle : alle.filter(function(s){ return !S.kostUrls[s]; });
@@ -2931,12 +2984,32 @@ function start(){
   if(cache){ S.indlaest = true; tegn(); }
 }
 
-if('serviceWorker' in navigator){
+// Ligger der en ny udgave af appen, hentes den af sig selv. Uden det kan en app, der aldrig
+// lukkes, blive ved med at vise den gamle. Der ventes, til beboeren ikke træner eller logger ind.
+if('serviceWorker' in navigator && !erProeve){
+  var nyUdgave = false;
+  var havdeUdgave = !!navigator.serviceWorker.controller;
+  var hentNyUdgave = function(){
+    if(nyUdgave && !S.flow && S.token) window.location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(!havdeUdgave){ havdeUdgave = true; return; }   // første gang appen åbnes
+    nyUdgave = true;
+    hentNyUdgave();
+  });
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('service-worker.js').catch(function(e){ console.error('SW:', e); });
+    navigator.serviceWorker.register('service-worker.js').then(function(reg){
+      var tjek = function(){
+        if(document.hidden) return;
+        hentNyUdgave();
+        reg.update().catch(function(){ /* offline */ });
+      };
+      document.addEventListener('visibilitychange', tjek);
+      setInterval(tjek, 15 * 60000);
+    }).catch(function(e){ console.error('SW:', e); });
   });
 }
 
-start();
+if(erProeve) startProeve(); else start();
 
 })();

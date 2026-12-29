@@ -20,6 +20,7 @@
 
 <link rel="stylesheet" href="../shared/tokens.css">
 <link rel="stylesheet" href="kostplan.css">
+<link rel="stylesheet" href="beboerapp.css">
 
 <style>
   :root{
@@ -1796,11 +1797,25 @@
     <header class="sidehoved">
       <div>
         <h2 class="sidehovedTitel">Beboerapp</h2>
-        <p class="sidehovedSub">Træningsprogrammer, koder og log til beboernes egen app</p>
+        <p class="sidehovedSub">Vælg en beboer, og ret det, beboeren ser i sin egen app</p>
       </div>
       <button type="button" class="sidehovedKnap" id="trNytKnap" onclick="trNyHovedHandling()" hidden><span data-ikon="plus"></span><span id="trNytTekst">Nyt program</span></button>
     </header>
-    <div id="trIndhold"><div class="loading">Henter …</div></div>
+    <div class="trRamme" id="trRamme">
+      <div>
+        <button type="button" class="baSeKnap" id="baSeKnap" onclick="baAabnSkaerm(true)" hidden></button>
+        <div id="trIndhold"><div class="loading">Henter …</div></div>
+        <div class="baBjaelke" id="baBjaelke" role="status" hidden></div>
+        <div id="trFaelles"></div>
+      </div>
+      <aside class="baSkaerm" id="baSkaerm" hidden>
+        <div class="baSkaermHoved">
+          <h3 class="baSkaermTitel" id="baSkaermTitel"></h3>
+          <button type="button" class="baLuk" id="baLukKnap" onclick="baAabnSkaerm(false)">Luk</button>
+        </div>
+        <div class="baTelefon" id="baTelefon"></div>
+      </aside>
+    </div>
   </div>
 
   <!-- ============ ADMIN: forside ============ -->
@@ -6800,8 +6815,9 @@ let trOvelseGemmer = false;
 let trProgrammer = [];
 let trStatus = [];
 let trKladde = null;       // program under redigering
-let trMode = 'programmer'; // programmer | ovelser | log | beboere | synlighed | editor | ovelseForm
-let trFilterBeboer = '';   // beboer-id eller '' = alle
+let trMode = 'forside';    // forside | dag | programmer | kostplan | beboere (pr. beboer) | ovelser | log | editor | ovelseForm | regelForm
+let trFilterBeboer = '';   // den valgte beboers id (se baValgt i beboerapp.js)
+let trLogBeboer = '';      // filter i Seneste træninger: beboer-id eller '' = alle
 let trPoll = null;
 let trFejlTekst = '';
 
@@ -6902,6 +6918,9 @@ async function trHentAlt(){
     trSynlighed = svar[3].data || [];
   }
   trTegn();
+  const valgt = baValgt();
+  if(valgt) baHentDag(valgt.navn);
+  if(!kost.data) kostHent();   // så beboerens skærm også kan vise kostplanen
 }
 
 // ---------- Log ind ----------
@@ -6920,7 +6939,7 @@ async function trLogind(){
   }
   trGemToken(d.token);
   trFejlTekst = '';
-  trMode = 'programmer';
+  trMode = 'forside';
   trVis();
 }
 
@@ -6937,7 +6956,10 @@ function trTegn(){
   const rod = document.getElementById('trIndhold');
   if(!rod) return;
   rod.textContent = '';
-  document.getElementById('trNytKnap').hidden = !(trToken && trMode !== 'editor' && trMode !== 'ovelseForm' && trMode !== 'regelForm');
+  document.getElementById('trFaelles').textContent = '';
+  document.getElementById('trNytKnap').hidden = !(trToken && (trMode === 'programmer' || trMode === 'ovelser' || trMode === 'kostplan'));
+  baTegnSkaerm();
+  baTegnBjaelke();
   document.getElementById('trNytTekst').textContent = trMode === 'ovelser' ? 'Ny øvelse' : (trMode === 'kostplan' ? 'Tilføj regel' : 'Nyt program');
 
   if(!trToken){
@@ -6959,35 +6981,25 @@ function trTegn(){
     return;
   }
 
-  // Navn + fane-vælger
-  const top = trEl('div', 'kort');
-  const navnRække = trEl('div', 'formRække');
-  const navnLabel = trEl('label', null, 'Dit navn (vises som afsender på programmerne)');
-  navnLabel.setAttribute('for', 'trMitNavn');
-  const navnInput = document.createElement('input');
-  navnInput.type = 'text';
-  navnInput.id = 'trMitNavn';
-  navnInput.autocomplete = 'off';
-  try { navnInput.value = localStorage.getItem('pm_mit_navn') || ''; } catch(e){ /* ignorer */ }
-  navnInput.addEventListener('input', function(){ trMitNavn(); });
-  navnRække.appendChild(navnLabel);
-  navnRække.appendChild(navnInput);
-  top.appendChild(navnRække);
-  rod.appendChild(top);
+  if(baErBeboerFane()) baTegnTop(rod);
+  else if(trMode === 'ovelser' || trMode === 'log') baTegnTilbage(rod);
 
-  if(trMode !== 'editor' && trMode !== 'ovelseForm' && trMode !== 'regelForm'){
-    const vælger = document.createElement('select');
-    vælger.className = 'modeVælger';
-    vælger.setAttribute('aria-label', 'Visning');
-    [['programmer', 'Programmer'], ['ovelser', 'Øvelser'], ['kostplan', 'Kostplan'], ['log', 'Seneste træninger'], ['beboere', 'Koder og enheder'], ['synlighed', 'Hvad beboeren ser']].forEach(function(p){
-      const o = document.createElement('option');
-      o.value = p[0];
-      o.textContent = p[1];
-      if(p[0] === trMode) o.selected = true;
-      vælger.appendChild(o);
-    });
-    vælger.addEventListener('change', function(){ trMode = vælger.value; trTegn(); });
-    rod.appendChild(vælger);
+  // Navnet bruges som afsender på programmer, øvelser og kostplan
+  if(trMode !== 'forside' && trMode !== 'dag' && trMode !== 'beboere' && trMode !== 'log'){
+    const top = trEl('div', 'kort');
+    const navnRække = trEl('div', 'formRække');
+    const navnLabel = trEl('label', null, 'Dit navn (vises som afsender på programmerne)');
+    navnLabel.setAttribute('for', 'trMitNavn');
+    const navnInput = document.createElement('input');
+    navnInput.type = 'text';
+    navnInput.id = 'trMitNavn';
+    navnInput.autocomplete = 'off';
+    try { navnInput.value = localStorage.getItem('pm_mit_navn') || ''; } catch(e){ /* ignorer */ }
+    navnInput.addEventListener('input', function(){ trMitNavn(); });
+    navnRække.appendChild(navnLabel);
+    navnRække.appendChild(navnInput);
+    top.appendChild(navnRække);
+    rod.appendChild(top);
   }
 
   if(trFejlTekst) rod.appendChild(trEl('div', 'trFejl', trFejlTekst));
@@ -6999,8 +7011,13 @@ function trTegn(){
   else if(trMode === 'ovelser') trTegnOvelser(rod);
   else if(trMode === 'log') trTegnLog(rod);
   else if(trMode === 'beboere') trTegnBeboere(rod);
-  else if(trMode === 'synlighed') trTegnSynlighed(rod);
-  else trTegnProgrammer(rod);
+  else if(trMode === 'dag') baTegnDag(rod);
+  else if(trMode === 'programmer') trTegnProgrammer(rod);
+  else baTegnForside(rod);
+
+  const valgt = baValgt();
+  rod.inert = baErBeboerFane() && !!valgt && baKladde(valgt.navn).gemmer;
+  if(baErBeboerFane()) baTegnFaelles(document.getElementById('trFaelles'));
 
   indsætIkoner(document.getElementById('traening'));
 }
@@ -7017,10 +7034,10 @@ function trBeboerFilter(rod, ved){
     const o = document.createElement('option');
     o.value = b.id;
     o.textContent = b.navn;
-    if(b.id === trFilterBeboer) o.selected = true;
+    if(b.id === trLogBeboer) o.selected = true;
     sel.appendChild(o);
   });
-  sel.addEventListener('change', function(){ trFilterBeboer = sel.value; ved(); });
+  sel.addEventListener('change', function(){ trLogBeboer = sel.value; ved(); });
   række.appendChild(label);
   række.appendChild(sel);
   rod.appendChild(række);
@@ -7034,8 +7051,7 @@ function trDageTekst(dage){
 // ---------- Programmer ----------
 
 function trTegnProgrammer(rod){
-  trBeboerFilter(rod, trTegn);
-  const liste = trProgrammer.filter(function(p){ return !trFilterBeboer || p.beboer_id === trFilterBeboer; });
+  const liste = trProgrammer.filter(function(p){ return p.beboer_id === trFilterBeboer; });
   if(liste.length === 0){
     const tom = trEl('div', 'kort');
     tom.appendChild(trEl('p', 'trMeta', 'Der er ingen programmer endnu. Tryk "Nyt program" for at lave det første.'));
@@ -7772,7 +7788,7 @@ function trTegnLog(rod){
 }
 
 async function trOpdaterLog(){
-  const res = await trKald('personale_hent_log', { p_beboer_id: trFilterBeboer || null, p_antal: 40 });
+  const res = await trKald('personale_hent_log', { p_beboer_id: trLogBeboer || null, p_antal: 40 });
   if(res.fejl){ return; }
   trLogData = res.data || [];
   if(trMode === 'log') trTegnLogListe();
@@ -7809,62 +7825,21 @@ function trTegnLogListe(){
 // Samlet liste over moduler. Nøglen bruges i databasen og i beboer-v2/app.js (BEBOERAPP_MODULNOEGLER).
 // Nyt modul: tilføj en linje her og brug nøglen i beboer-v2. Uden gemt række er et modul synligt.
 const BEBOERAPP_MODULER = [
-  { noegle: 'dagsplan',   navn: 'Min dag',         beskrivelse: 'Dagsplanen på Hjem' },
-  { noegle: 'traening',   navn: 'Træning',         beskrivelse: 'Fanen Træning og dagens træning på Hjem' },
+  { noegle: 'dagsplan',   navn: 'Min dag',         beskrivelse: 'Det store kort på forsiden og knappen Min dag' },
+  { noegle: 'traening',   navn: 'Træning',         beskrivelse: 'Fanen Træning og dagens træning på forsiden' },
   { noegle: 'mad',        navn: 'Mad',             beskrivelse: 'Dagens mad og ugens mad' },
-  { noegle: 'paaarbejde', navn: 'På arbejde nu',   beskrivelse: 'Hvem der er på arbejde, på Hjem' },
-  { noegle: 'kalender',   navn: 'Kalender',        beskrivelse: 'Fanen Kalender' },
-  { noegle: 'statistik',  navn: 'Statistik',       beskrivelse: 'Fanen Statistik' },
+  { noegle: 'paaarbejde', navn: 'På arbejde',      beskrivelse: 'Hvem der er på arbejde lige nu' },
+  { noegle: 'kalender',   navn: '104',             beskrivelse: 'Kalenderen med aktiviteter' },
+  { noegle: 'statistik',  navn: 'Statistik',       beskrivelse: 'Beboerens egne træninger, under Mere' },
   { noegle: 'kostplan',   navn: 'Kostplan og medaljer', beskrivelse: 'Fanerne Kostplan og Medaljer (vises kun, hvis beboeren har en kostplan)' },
   { noegle: 'tema',       navn: 'Vælg tema',       beskrivelse: 'Valg af tema under Mere' }
 ];
 
 let trSynlighed = [];      // [{ beboer, modul, synlig }] — kun gemte rækker
-let trSynBeboer = '';      // fornavn på den beboer der redigeres
 
 function trModulSynlig(beboer, modul){
   const r = trSynlighed.find(function(x){ return x.beboer === beboer && x.modul === modul; });
   return r ? r.synlig : true;   // ingen række = synligt
-}
-
-function trTegnSynlighed(rod){
-  if(!trSynBeboer || !trStatus.some(function(s){ return s.navn === trSynBeboer; })){
-    trSynBeboer = trStatus.length > 0 ? trStatus[0].navn : '';
-  }
-
-  const info = trEl('div', 'kort');
-  info.appendChild(trEl('p', 'trMeta',
-    'Vælg en beboer og slå dele af beboerappen til eller fra. En del der er slået fra, forsvinder helt hos beboeren inden for ca. 1 minut.'));
-  const chips = trEl('div', 'trChips');
-  chips.style.marginTop = '10px';
-  trStatus.forEach(function(s){
-    const k = trEl('button', 'knap trChip' + (s.navn === trSynBeboer ? ' til' : ''), s.navn);
-    k.type = 'button';
-    k.setAttribute('aria-pressed', s.navn === trSynBeboer ? 'true' : 'false');
-    k.addEventListener('click', function(){ trSynBeboer = s.navn; trTegn(); });
-    chips.appendChild(k);
-  });
-  info.appendChild(chips);
-  rod.appendChild(info);
-
-  const liste = trEl('div', 'kort synListe');
-  BEBOERAPP_MODULER.forEach(function(m){
-    const til = trModulSynlig(trSynBeboer, m.noegle);
-    const række = trEl('button', 'synRække');
-    række.type = 'button';
-    række.setAttribute('role', 'switch');
-    række.setAttribute('aria-checked', til ? 'true' : 'false');
-    const tekst = trEl('span', 'synTekst');
-    tekst.appendChild(trEl('span', 'synNavn', m.navn));
-    tekst.appendChild(trEl('span', 'synBeskr', m.beskrivelse));
-    række.appendChild(tekst);
-    const kontakt = trEl('span', 'toggleSwitch' + (til ? ' til' : ''));
-    kontakt.appendChild(trEl('span', 'knop'));
-    række.appendChild(kontakt);
-    række.addEventListener('click', function(){ trSaetSynlighed(trSynBeboer, m.noegle, !trModulSynlig(trSynBeboer, m.noegle)); });
-    liste.appendChild(række);
-  });
-  rod.appendChild(liste);
 }
 
 function trGemSynlighedLokalt(beboer, modul, synlig){
@@ -7873,28 +7848,13 @@ function trGemSynlighedLokalt(beboer, modul, synlig){
   else trSynlighed.push({ beboer: beboer, modul: modul, synlig: synlig });
 }
 
-// Gemmer med det samme. Går det galt, rulles kontakten tilbage.
-async function trSaetSynlighed(beboer, modul, synlig){
-  const før = trModulSynlig(beboer, modul);
-  trGemSynlighedLokalt(beboer, modul, synlig);
-  trTegn();
-  const res = await trKald('personale_saet_synlighed', { p_beboer: beboer, p_modul: modul, p_synlig: synlig });
-  if(res.fejl){
-    trGemSynlighedLokalt(beboer, modul, før);
-    trTegn();
-    visToast('Kunne ikke gemme. Prøv igen.');
-    return;
-  }
-  visToast('Gemt');
-}
-
 function trTegnBeboere(rod){
   const info = trEl('div', 'kort');
   info.appendChild(trEl('p', 'trMeta',
     'Beboeren logger ind i appen med fornavn og en kode på 4 cifre. Fortæl koden personligt. Den kan ikke ses bagefter, kun nulstilles.'));
   rod.appendChild(info);
 
-  trStatus.forEach(function(s){
+  trStatus.filter(function(s){ return s.beboer_id === trFilterBeboer; }).forEach(function(s){
     const kort = trEl('div', 'kort');
     const navn = trEl('div', 'trProgramNavn');
     const prik = trEl('span', 'trPrik');
@@ -7925,9 +7885,6 @@ function trTegnBeboere(rod){
     rod.appendChild(kort);
   });
 
-  const bund = trEl('div', 'trKnapRække');
-  bund.appendChild(trKnap('Lås Beboerapp på denne enhed', 'sekundaer', trLogud));
-  rod.appendChild(bund);
 }
 
 async function trSaetKode(s, inp){
@@ -8483,5 +8440,6 @@ if('serviceWorker' in navigator){
 </script>
 
 <script src="kostplan.js"></script>
+<script src="beboerapp.js"></script>
 </body>
 </html>
