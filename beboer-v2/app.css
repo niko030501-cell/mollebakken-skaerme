@@ -711,3 +711,90 @@ body.kalAaben{ overflow:hidden; }
 .aktListe > h2.aktListeTitel{ font-size:24px; margin-bottom:0; }
 .aktDag > h3{ font-size:20px; margin:0 0 10px; }
 .aktDag > h3.aktIdag{ display:inline-block; padding:4px 12px; border-radius:999px; background: var(--nu-bg, var(--knap-bg)); color: var(--nu-fg, var(--knap-fg)); }
+
+/* ==================================================================
+   FORSIDE: én ting ad gangen
+   ================================================================== */
+.scene{ display:block; width:100%; height:150px; }
+.hjemGitter, .hjemStak{ display:grid; gap:16px; align-content:start; min-width:0; }
+.ikonFelt{
+  flex:none; display:flex; align-items:center; justify-content:center; width:56px; height:56px;
+  border-radius:16px; background: var(--ikon-bg); color: var(--ikon-fg);
+}
+.ikonFelt svg{ width:32px; height:32px; }
+:root[data-tema="zombie"] .ikonFelt, :root[data-tema="gamer"] .ikonFelt, :root[data-tema="legende"] .ikonFelt{ background: var(--knap-bg); }
+
+.nuKort{ background: var(--kort); border:1px solid var(--streg); border-radius:26px; overflow:hidden; }
+.nuInd{ padding:0 20px 20px; }
+.ikonFelt.stor{ position:relative; width:104px; height:104px; margin-top:-56px; border:6px solid var(--kort); border-radius:26px; }
+.ikonFelt.stor svg{ width:54px; height:54px; }
+.nuTid{ margin:12px 0 2px; font-size:20px; font-weight:700; color: var(--ink-2); }
+.nuTitel{ font-size:36px; overflow-wrap:anywhere; hyphens:auto; }
+.startMeta{ margin:10px 0; }
+.nuKnapper{ display:flex; gap:10px; margin-top:16px; }
+.knap.nuKnap{ min-height:72px; font-size:24px; }
+.nuKnap svg{ width:28px; height:28px; flex:none; }
+.lydKnap{
+  flex:none; width:72px; height:72px; border-radius:16px; margin-left:auto;
+  display:flex; align-items:center; justify-content:center; background: var(--knap-bg); color: var(--knap-fg);
+}
+.lydKnap svg{ width:32px; height:32px; }
+
+.bagefter > h2{ font-size:20px; margin-bottom:10px; }
+.dagKort{ display:flex; align-items:center; gap:14px; padding:14px; }
+.dagKort + .dagKort{ margin-top:0; }
+.dagKortListe{ display:grid; gap:10px; }
+.dagTekst{ flex:1; min-width:0; }
+.dagNavn{ font-size:21px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
+.dagTid{ font-size:18px; font-weight:600; color: var(--ink-2); }
+.dagKort.nu{ background: var(--nu-bg); color: var(--nu-fg); border-color: var(--nu-bg); }
+.dagKort.nu .dagTid{ color: inherit; }
+.dagKort .nuMaerke{ padding:4px 14px; border-radius:999px; background: var(--accent); color: var(--accent-ink); font-size:17px; font-weight:800; }
+:root[data-tema="zombie"] .dagKort .nuMaerke, :root[data-tema="gamer"] .dagKort .nuMaerke,
+:root[data-tema="legende"] .dagKort .nuMaerke{ background: var(--bg); color: var(--accent); }
+.dagKort.forbi{ background: transparent; }
+.dagKort.forbi .dagNavn{ color: var(--ink-2); }
+.dagFaerdig svg{ width:34px; height:34px; display:block; }
+
+.genveje{ display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:12px; }
+.genvej{
+  display:flex; flex-direction:column; align-items:flex-start; min-width:0; min-height:136px; padding:14px;
+  border-radius:20px; border:1px solid var(--streg); background: var(--kort); color: var(--ink); text-align:left;
+}
+.genvejNavn{ font-weight:800; font-size:20px; margin-top:12px; line-height:1.2; }
+.genvejInfo{ font-size:17px; font-weight:600; color: var(--ink-2); line-height:1.3; margin-top:2px; max-width:100%; overflow-wrap:anywhere; }
+:root[data-tema="dyr"] .genvej, :root[data-tema="dyr"] .nuKort{ border-radius:28px; }
+:root[data-tema="dyr"] .lydKnap{ border-radius:50%; }
+
+.bund button{ font-size:15px; opacity:1; }
+.flowFaerdig .scene{ height:200px; border-radius:24px; }
+
+/* Temavælger med billeder */
+.temaKnap .scene{ flex:none; width:108px; height:72px; border-radius:12px; }
+.temaKnap{ padding:10px; }
+
+/* Meget små telefoner */
+@media (max-width:359px){
+  .temaKnap .scene{ width:64px; height:56px; }
+  .temaKnap{ gap:10px; }
+  .temaKnap{ flex-wrap:wrap; }
+  .temaTekst{ flex:1 1 130px; }
+  .hoved h1{ font-size:28px; }
+}
+
+/* ---- Tablet: brug hele skærmen ---- */
+@media (min-width:700px){
+  #rod{ max-width:960px; padding-left:36px; padding-right:36px; }
+  .login, .flow{ max-width:600px; margin-left:auto; margin-right:auto; }
+  .bund .inder{ max-width:960px; }
+  .bund button{ min-height:80px; font-size:18px; }
+  .bund svg{ width:32px; height:32px; }
+  .hoved h1{ font-size:46px; }
+  .hjemGitter{ grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap:24px; }
+  .hjemGitter.enSpalte{ grid-template-columns: minmax(0, 1fr); }
+  .nuKort .scene{ height:250px; }
+  .nuTitel{ font-size:44px; }
+  .temaGruppe{ grid-template-columns: 1fr 1fr; }
+  .medaljer{ grid-template-columns: repeat(4, 1fr); }
+  .madTilbage{ width:auto; }
+}

@@ -413,6 +413,7 @@ function logUdLokalt(besked){
   lagSkriv(NOEGLE_CACHE, null);
   lagSkriv(NOEGLE_KOE, null);
   lagSkriv(NOEGLE_KOSTKOE, null);
+  lagSkriv(NOEGLE_UDFOERT, null);
   lagSkriv(NOEGLE_TEMA_AFVENTER, null);
   stopFlow();
   stopPoll();
@@ -591,6 +592,8 @@ function tegn(){
   }
   if(S.visMad) tegnMadUge(side);
   else if(S.fane === 'hjem') tegnHjem(side);
+  else if(S.fane === 'dag') tegnDag(side);
+  else if(S.fane === 'folk') tegnFolk(side);
   else if(S.fane === 'kalender') tegnKalender(side);
   else if(S.fane === 'aktiviteter'){ S.fane = 'kalender'; tegnKalender(side); }
   else if(S.fane === 'traening') tegnTraening(side);
@@ -671,8 +674,10 @@ function bundmenu(){
   // Kalender og Statistik ligger under Mere (og fremhæver Mere).
   var aktiv = S.fane;
   if(aktiv === 'aktiviteter') aktiv = S.forrigeFane === 'hjem' ? 'hjem' : 'mere';
-  if(aktiv === 'kalender' || aktiv === 'statistik') aktiv = 'mere';
+  if(aktiv === 'kalender') aktiv = S.kalFra === 'hjem' ? 'hjem' : 'mere';
+  if(aktiv === 'statistik') aktiv = 'mere';
   if(aktiv === 'belonninger') aktiv = (S.forrigeFane === 'kalender' || S.forrigeFane === 'aktiviteter' || S.forrigeFane === 'statistik') ? 'mere' : (S.forrigeFane || 'hjem');
+  if(aktiv === 'dag' || aktiv === 'folk') aktiv = 'hjem';
   [['hjem', 'Hjem'], ['traening', 'Træning'], ['kostplan', 'Kostplan'], ['mere', 'Mere']].forEach(function(p){
     if(p[0] !== 'hjem' && p[0] !== 'mere' && !faneSynlig(p[0])) return;
     antal++;
@@ -707,71 +712,278 @@ function tegnHjem(side){
     return;
   }
 
-  var viserNoget = false;
+  // Ét ad gangen: det beboeren skal nu, står stort øverst. Resten er store knapper.
+  var gitter = lav('div', 'hjemGitter');
+  var venstre = lav('div', 'hjemStak');
+  var hoejre = lav('div', 'hjemStak');
+  gitter.appendChild(venstre);
+  gitter.appendChild(hoejre);
+  side.appendChild(gitter);
 
-  // --- Dagens træning (kun for borgere med et træningsprogram) ---
-  if(harTraening()){
-  viserNoget = true;
-  var tr = lav('section', 'sektion');
-  tr.appendChild(lav('h2', null, tema().t.dagensTraening));
-  var idag = idagsProgrammer(nu);
-  if(idag.length === 0){
-    var tom = lav('div', 'kort');
-    tom.appendChild(lav('p', 'tom', 'Ingen træning i dag. Slap af.'));
-    tr.appendChild(tom);
-  } else {
-    idag.forEach(function(p){
-      var k = lav('div', 'kort traeningKort');
-      k.appendChild(lav('h3', null, p.navn));
-      var antal = (p.ovelser || []).length;
-      k.appendChild(lav('div', 'meta', antal + (antal === 1 ? ' øvelse' : ' øvelser')));
-      var start = lav('button', 'knap accent', tema().t.start);
-      start.type = 'button';
-      start.addEventListener('click', function(){ startFlow(p); });
-      k.appendChild(start);
-      tr.appendChild(k);
-    });
-  }
-  side.appendChild(tr);
+  var idagProg = harTraening() ? idagsProgrammer(nu) : [];
+  var iDagsplan = tegnNuKort(venstre, hoejre, nu, idagProg);
+
+  // Dagens træning får sit eget kort, når den ikke allerede kan startes fra det store kort
+  if(idagProg.length > 0 && !iDagsplan){
+    var tr = lav('section', 'kort traeningKort');
+    tr.appendChild(lav('h2', null, tema().t.dagensTraening));
+    startKnapper(tr, idagProg);
+    venstre.appendChild(tr);
   }
 
-  // --- Dagens mad (hele kortet er en knap til ugens mad) ---
+  var genveje = [];
+  if(modulSynlig('dagsplan')) genveje.push(['dag', 'ur', 'Min dag', 'Se hele dagen']);
   if(modulSynlig('mad')){
-  viserNoget = true;
-  var madSektion = lav('section', 'sektion');
-  var uger = madUger(nu);
-  var dagensRet = (S.madplan[uger.kal] || {})[UGEDAGE[nu.getDay()]] || '';
-  var madKort = lav('button', 'kort madKort');
-  madKort.type = 'button';
-  madKort.setAttribute('aria-label', 'Dagens mad. Tryk for at se ugens mad.');
-  var madIkon = lav('span', 'madIkon');
-  madIkon.appendChild(svgIkon(IKONER.bestik, 2));
-  madKort.appendChild(madIkon);
-  var madTekst = lav('span', 'madTekst');
-  madTekst.appendChild(lav('span', 'madLabel', 'Dagens mad'));
-  madTekst.appendChild(lav('span', 'madRet' + (dagensRet ? '' : ' madTom'),
-    dagensRet || 'Madplanen er ikke klar endnu'));
-  var madMere = lav('span', 'madMere');
-  madMere.appendChild(lav('span', null, 'Se ugens mad'));
-  madMere.appendChild(svgIkon(IKONER.frem, 3));
-  madTekst.appendChild(madMere);
-  madKort.appendChild(madTekst);
-  madKort.addEventListener('click', function(){ S.visMad = true; tegn(); window.scrollTo(0, 0); });
-  madSektion.appendChild(madKort);
-  side.appendChild(madSektion);
+    var dagensRet = (S.madplan[madUger(nu).kal] || {})[UGEDAGE[nu.getDay()]] || '';
+    genveje.push(['mad', 'bestik', 'Dagens mad', dagensRet || 'Ikke klar endnu']);
   }
-
-  
-  // --- På arbejde nu ---
   if(modulSynlig('paaarbejde')){
-  viserNoget = true;
-  var pa = lav('section', 'sektion');
-  pa.appendChild(lav('h2', null, 'På arbejde nu'));
-  var folk = paaArbejdeNu(S.vagter, S.skjulte, nu);
-  var paKort = lav('div', 'kort');
-  if(folk.length === 0){
-    paKort.appendChild(lav('p', 'tom', 'Ingen oplysninger lige nu.'));
+    var folk = paaArbejdeNu(S.vagter, S.skjulte, nu);
+    genveje.push(['folk', 'folk', 'På arbejde', folk.length ? folk.slice(0, 3).map(function(p){ return p.navn; }).join(', ') +
+      (folk.length > 3 ? ' + ' + (folk.length - 3) : '') : 'Se hvem']);
+  }
+  if(modulSynlig('kalender')) genveje.push(['kalender', 'kalender', '104', 'Aktiviteter']);
+  if(genveje.length > 0){
+    var gv = lav('div', 'genveje');
+    genveje.forEach(function(g){
+      var k = lav('button', 'genvej');
+      k.type = 'button';
+      k.appendChild(ikonFelt(g[1]));
+      k.appendChild(lav('span', 'genvejNavn', g[2]));
+      k.appendChild(lav('span', 'genvejInfo', g[3]));
+      k.addEventListener('click', function(){
+        if(g[0] === 'mad') S.visMad = true;
+        else { S.kalFra = 'hjem'; S.fane = g[0]; }
+        tegn();
+        window.scrollTo(0, 0);
+      });
+      gv.appendChild(k);
+    });
+    hoejre.appendChild(gv);
+  }
+  if(!hoejre.firstChild) gitter.classList.add('enSpalte');
+}
+
+function ikonFelt(ikon, klasse){
+  var f = lav('span', 'ikonFelt' + (klasse ? ' ' + klasse : ''));
+  f.appendChild(svgIkon(AKT_IKONER[ikon] || IKONER[ikon], 2));
+  return f;
+}
+
+function startKnapper(boks, programmer){
+  programmer.forEach(function(p){
+    var antal = (p.ovelser || []).length;
+    boks.appendChild(lav('div', 'meta startMeta', p.navn + ' · ' + antal + (antal === 1 ? ' øvelse' : ' øvelser')));
+    var start = lav('button', 'knap accent nuKnap', tema().t.start);
+    start.type = 'button';
+    start.addEventListener('click', function(){ startFlow(p); });
+    boks.appendChild(start);
+  });
+}
+
+// ---------- Min dag: rækker, billeder og "Færdig" ----------
+
+// Billedet vælges ud fra ordene i dagsplanen. Første linje der passer, bruges.
+var AKT_ORD = [
+  [/træn|styrke|fitness|gymnastik|motion/i, 'traening'],
+  [/medicin|pille/i, 'medicin'],
+  [/morgenmad|kaffe|\bte\b|formiddagsmad/i, 'kop'],
+  [/frokost|madpakke/i, 'sandwich'],
+  [/bage|kage|bolle/i, 'kage'],
+  [/aftensmad|middag|spis|madlavning|lave mad/i, 'bestik'],
+  [/bad\b|brus|vask dig|tandbørst|børste tænder/i, 'bad'],
+  [/gå ?tur|gå en tur|spadsere/i, 'gaa'],
+  [/bus|kør|tur til|udflugt|arbejde|værksted|dagtilbud/i, 'bus'],
+  [/køb|handle|indkøb/i, 'kurv'],
+  [/gøre rent|rengøring|støvsug|vasketøj|rydde|tøj/i, 'rent'],
+  [/musik|sang|spille/i, 'musik'],
+  [/film|tv|fjernsyn|computer/i, 'film'],
+  [/sove|seng|hvile|slap af|afslapning|god ?nat/i, 'seng']
+];
+var AKT_IKONER = {
+  kop: ['M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z', 'M16 10h1.5a2.5 2.5 0 0 1 0 5H16', 'M8 3v3', 'M12 3v3'],
+  gaa: ['M11.2 4.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0', 'M12 8l-1 6 4 3v4', 'M11 14l-3 7', 'M12 8.5l4 3 2.5-.5', 'M12 8.5L8 11v3'],
+  sandwich: ['M4 11a8 5 0 0 1 16 0z', 'M3 14h18', 'M5 17h14c0 2-2 3-4 3H9c-2 0-4-1-4-3z'],
+  kage: ['M4 20h16', 'M5 20v-7h14v7', 'M5 16c2 2 4-1 7 0s5 1 7 0', 'M12 13V8', 'M12 4.5v.5'],
+  film: ['M3 5h18v12H3z', 'M8 21h8', 'M10.5 8.5l4 2.5-4 2.5z'],
+  bus: ['M5 4h14v13H5z', 'M5 11h14', 'M8 17v3', 'M16 17v3', 'M8 14h.01', 'M16 14h.01'],
+  musik: ['M9 18V5l10-2v13', 'M4 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0', 'M14 16a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'],
+  bad: ['M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z', 'M6 12V6a2 2 0 0 1 4 0', 'M7 19v2', 'M17 19v2'],
+  kurv: ['M3 9h18l-2 11H5z', 'M8 9l3-6', 'M16 9l-3-6'],
+  seng: ['M3 18V6', 'M3 15h18v3', 'M21 15v-2a3 3 0 0 0-3-3h-8v5', 'M5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'],
+  rent: ['M19 3l-7 9', 'M8 11l6 5-3 5H4c2-3 2-7 4-10z', 'M8 21l2-4'],
+  medicin: ['M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7z', 'M8.5 8.5l7 7'],
+  ur: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0', 'M12 7v5l3.5 2'],
+  folk: ['M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M3 20c0-4 2.5-6 6-6s6 2 6 6', 'M16 5.5a3 3 0 0 1 0 5.5', 'M18 14.5c2 1 3 3 3 5.5'],
+  lyd: ['M4 9v6h4l5 4V5L8 9z', 'M16.5 9a4 4 0 0 1 0 6', 'M19 6.5a8 8 0 0 1 0 11'],
+  ja: ['M4 12.5l5.5 5.5L20 7']
+};
+function aktIkon(tekst){
+  for(var i = 0; i < AKT_ORD.length; i++) if(AKT_ORD[i][0].test(tekst || '')) return AKT_ORD[i][1];
+  return 'ur';
+}
+
+function dagensRaekker(nu){
+  var dagNavn = UGEDAGE[nu.getDay()];
+  return S.dagsplan
+    .filter(function(r){ return r.ugedag === dagNavn; })
+    .map(function(r){ return { tid: r.tid, min: tidTilMinutter(r.tid), aktivitet: r.aktivitet || '' }; })
+    .sort(function(a, b){
+      if(a.min == null) return b.min == null ? 0 : 1;
+      if(b.min == null) return -1;
+      return a.min - b.min;
+    });
+}
+
+function nuPlads(raekker, nu){
+  var nuMin = nu.getHours() * 60 + nu.getMinutes();
+  var plads = -1;
+  raekker.forEach(function(r, i){ if(r.min != null && r.min <= nuMin) plads = i; });
+  return plads;
+}
+
+// "Færdig" huskes kun på denne enhed og kun for i dag. Det sendes ikke til personalet.
+var NOEGLE_UDFOERT = 'bv2_udfoert';
+function laesUdfoert(nu){
+  try {
+    var u = JSON.parse(lagLaes(NOEGLE_UDFOERT) || 'null');
+    if(u && u.dato === datoISO(nu) && Array.isArray(u.liste)) return u.liste;
+  } catch(e){ /* ignorer */ }
+  return [];
+}
+function raekkeNoegle(r){ return (r.tid || '') + '|' + r.aktivitet; }
+function saetUdfoert(r, til){
+  var nu = new Date();
+  var noegle = raekkeNoegle(r);
+  var liste = laesUdfoert(nu).filter(function(k){ return k !== noegle; });
+  if(til) liste.push(noegle);
+  lagSkriv(NOEGLE_UDFOERT, JSON.stringify({ dato: datoISO(nu), liste: liste }));
+  tegn();
+}
+
+// Det store kort. Returnerer true, hvis træningen kan startes fra kortet.
+function tegnNuKort(venstre, hoejre, nu, idagProg){
+  var viser = modulSynlig('dagsplan');
+  var raekker = viser ? dagensRaekker(nu) : [];
+  var nuI = nuPlads(raekker, nu);
+  var udfoert = laesUdfoert(nu);
+  var i = Math.max(0, nuI);
+  while(i < raekker.length && udfoert.indexOf(raekkeNoegle(raekker[i])) >= 0) i++;
+  var r = raekker[i] || null;
+  var erNu = !!r && i === nuI;
+  var harStart = false;
+
+  var kort = lav('section', 'nuKort');
+  kort.appendChild(temaScene(S.tema));
+  var ind = lav('div', 'nuInd');
+  ind.appendChild(ikonFelt(r ? aktIkon(r.aktivitet) : 'hjem', 'stor'));
+  if(!r){
+    ind.appendChild(lav('h2', 'nuTitel', raekker.length ? 'Du er færdig i dag' : 'Hav en god dag'));
+    ind.appendChild(lav('p', 'nuTid', raekker.length ? 'Slap af. Der er ikke mere på planen.' : (viser ? 'Der er ingen planer for i dag.' : '')));
   } else {
+    ind.appendChild(lav('p', 'nuTid', (erNu ? 'Nu' : 'Næste') + (r.min != null ? ' · kl. ' + tidVisning(r.tid) : '')));
+    ind.appendChild(lav('h2', 'nuTitel', r.aktivitet));
+    if(idagProg.length > 0 && aktIkon(r.aktivitet) === 'traening'){
+      harStart = true;
+      startKnapper(ind, idagProg);
+    }
+    var rk = lav('div', 'nuKnapper');
+    if(erNu){
+      var f = lav('button', 'knap ' + (harStart ? 'lys' : 'accent') + ' nuKnap');
+      f.type = 'button';
+      f.appendChild(svgIkon(AKT_IKONER.ja, 3));
+      f.appendChild(lav('span', null, 'Færdig'));
+      f.addEventListener('click', function(){ saetUdfoert(r, true); });
+      rk.appendChild(f);
+    }
+    if(window.speechSynthesis) rk.appendChild(lydKnap((erNu ? 'Nu: ' : 'Næste: ') + r.aktivitet + (r.min != null ? '. Klokken ' + tidVisning(r.tid) : '') + '.'));
+    if(rk.firstChild) ind.appendChild(rk);
+  }
+  // Trykkede man forkert, kan det seneste "Færdig" fortrydes
+  if(i > 0 && nuI >= 0 && udfoert.indexOf(raekkeNoegle(raekker[i - 1])) >= 0){
+    var fo = lav('button', 'kostFortryd', 'Fortryd: ' + raekker[i - 1].aktivitet);
+    fo.type = 'button';
+    fo.addEventListener('click', function(){ saetUdfoert(raekker[i - 1], false); });
+    ind.appendChild(fo);
+  }
+  kort.appendChild(ind);
+  venstre.appendChild(kort);
+
+  var efter = r && raekker[i + 1];
+  if(efter){
+    var sek = lav('section', 'bagefter');
+    sek.appendChild(lav('h2', null, 'Bagefter'));
+    sek.appendChild(dagKort(efter, ''));
+    hoejre.appendChild(sek);
+  }
+  return harStart;
+}
+
+function dagKort(r, tilstand){
+  var k = lav('div', 'kort dagKort' + (tilstand ? ' ' + tilstand : ''));
+  k.appendChild(ikonFelt(aktIkon(r.aktivitet)));
+  var t = lav('div', 'dagTekst');
+  t.appendChild(lav('div', 'dagNavn', r.aktivitet));
+  t.appendChild(lav('div', 'dagTid', r.min != null ? 'kl. ' + tidVisning(r.tid) : (r.tid || '')));
+  k.appendChild(t);
+  if(tilstand === 'nu'){ k.appendChild(lav('span', 'nuMaerke', 'Nu')); k.setAttribute('aria-current', 'true'); }
+  return k;
+}
+
+// Rund knap med højttaler. Tryk igen for at stoppe.
+function lydKnap(tekst){
+  var k = lav('button', 'lydKnap');
+  k.type = 'button';
+  k.setAttribute('aria-label', 'Læs højt');
+  k.appendChild(svgIkon(AKT_IKONER.lyd, 2));
+  k.addEventListener('click', function(){
+    if(taler){ window.speechSynthesis.cancel(); taler = false; return; }
+    sigHoejt(tekst, function(){ taler = false; });
+  });
+  return k;
+}
+
+function tegnDag(side){
+  var nu = new Date();
+  side.appendChild(tilbageKnap('hjem'));
+  var hoved = lav('header', 'hoved');
+  hoved.appendChild(lav('h1', null, 'Min dag'));
+  hoved.appendChild(lav('div', 'dato', datoTekst(nu)));
+  side.appendChild(hoved);
+  var raekker = dagensRaekker(nu);
+  if(raekker.length === 0){
+    var tom = lav('div', 'kort');
+    tom.appendChild(lav('p', 'tom', 'Der er ingen planer for i dag.'));
+    side.appendChild(tom);
+    return;
+  }
+  var nuI = nuPlads(raekker, nu);
+  var udfoert = laesUdfoert(nu);
+  var liste = lav('div', 'dagKortListe');
+  raekker.forEach(function(r, i){
+    var faerdig = udfoert.indexOf(raekkeNoegle(r)) >= 0;
+    var k = dagKort(r, i === nuI && !faerdig ? 'nu' : (i < nuI || faerdig ? 'forbi' : ''));
+    if(faerdig){
+      var m = lav('span', 'dagFaerdig');
+      m.setAttribute('role', 'img');
+      m.setAttribute('aria-label', 'Færdig');
+      m.appendChild(svgIkon(AKT_IKONER.ja, 3));
+      k.appendChild(m);
+    }
+    liste.appendChild(k);
+  });
+  side.appendChild(liste);
+}
+
+function tegnFolk(side){
+  side.appendChild(tilbageKnap('hjem'));
+  var hoved = lav('header', 'hoved');
+  hoved.appendChild(lav('h1', null, 'På arbejde nu'));
+  side.appendChild(hoved);
+  var folk = paaArbejdeNu(S.vagter, S.skjulte, new Date());
+  var paKort = lav('div', 'kort');
+  if(folk.length === 0) paKort.appendChild(lav('p', 'tom', 'Ingen oplysninger lige nu.'));
+  else {
     var gitter = lav('div', 'personer');
     folk.forEach(function(p){
       var c = lav('div', 'person');
@@ -780,9 +992,7 @@ function tegnHjem(side){
         var img = document.createElement('img');
         img.alt = '';
         img.referrerPolicy = 'no-referrer';
-        img.addEventListener('error', function(){
-          foto.textContent = initial(p.navn);
-        });
+        img.addEventListener('error', function(){ foto.textContent = initial(p.navn); });
         img.src = p.billede;
         foto.appendChild(img);
       } else {
@@ -795,56 +1005,7 @@ function tegnHjem(side){
     });
     paKort.appendChild(gitter);
   }
-  pa.appendChild(paKort);
-  side.appendChild(pa);
-  }
-
-  // --- Min dag ---
-  if(modulSynlig('dagsplan')){
-  viserNoget = true;
-  var md = lav('section', 'sektion');
-  md.appendChild(lav('h2', null, 'Min dag'));
-  var dagNavn = UGEDAGE[nu.getDay()];
-  var raekker = S.dagsplan
-    .filter(function(r){ return r.ugedag === dagNavn; })
-    .map(function(r){ return { tid: r.tid, min: tidTilMinutter(r.tid), aktivitet: r.aktivitet }; })
-    .sort(function(a, b){
-      if(a.min == null) return 1;
-      if(b.min == null) return -1;
-      return a.min - b.min;
-    });
-  if(raekker.length === 0){
-    var tomDag = lav('div', 'kort');
-    tomDag.appendChild(lav('p', 'tom', 'Der er ingen planer for i dag.'));
-    md.appendChild(tomDag);
-  } else {
-    var nuMin = nu.getHours() * 60 + nu.getMinutes();
-    var nuIndex = -1;
-    raekker.forEach(function(r, i){ if(r.min != null && r.min <= nuMin) nuIndex = i; });
-    var liste = lav('ul', 'dagsliste');
-    raekker.forEach(function(r, i){
-      var li = lav('li', 'dagsrække' + (i === nuIndex ? ' nu' : (i < nuIndex ? ' forbi' : '')));
-      li.appendChild(lav('span', 'tid', tidVisning(r.tid)));
-      var tekst = lav('span', 'aktivitet', r.aktivitet);
-      if(i === nuIndex){
-        var m = lav('span', 'nuMaerke', 'Nu');
-        tekst.appendChild(m);
-        li.setAttribute('aria-current', 'true');
-      }
-      li.appendChild(tekst);
-      liste.appendChild(li);
-    });
-    md.appendChild(liste);
-  }
-  side.appendChild(md);
-  }
-
-  // Alt slået fra: en rolig forside i stedet for en tom side
-  if(!viserNoget && !modulSynlig('kalender') && !modulSynlig('statistik')){
-    var rolig = lav('div', 'kort');
-    rolig.appendChild(lav('p', 'tom', 'Der er ikke noget at vise lige nu. Hav en god dag.'));
-    side.appendChild(rolig);
-  }
+  side.appendChild(paKort);
 }
 
 // ---------- Madplan ----------
@@ -1084,7 +1245,7 @@ function tegnKalender(side){
   var r = valgNaeste ? rNaeste : rDenne;
 
   var hoved = lav('header', 'hoved');
-  side.appendChild(tilbageKnap('mere'));
+  side.appendChild(tilbageKnap(S.kalFra === 'hjem' ? 'hjem' : 'mere'));
   hoved.appendChild(lav('h1', null, stortM(MAANEDER[md]) + ' ' + aar));
   side.appendChild(hoved);
 
@@ -1741,7 +1902,7 @@ function tegnMere(side){
     kn.type = 'button';
     kn.appendChild(svgIkon(IKONER[p[0]], 2));
     kn.appendChild(lav('span', null, p[1]));
-    kn.addEventListener('click', function(){ S.forrigeFane = 'mere'; S.fane = p[0]; tegn(); window.scrollTo(0, 0); });
+    kn.addEventListener('click', function(){ S.forrigeFane = 'mere'; S.kalFra = 'mere'; S.fane = p[0]; tegn(); window.scrollTo(0, 0); });
     side.appendChild(kn);
   });
 
@@ -1778,14 +1939,7 @@ function tegnMere(side){
       kn.setAttribute('aria-disabled', 'true');
       kn.setAttribute('aria-label', 'Hemmeligt tema. Låst, åbnes efter ' + KOST_TEMA_DAGE + ' dage i træk.');
     }
-    var farver = lav('span', 'temaFarver');
-    farver.setAttribute('aria-hidden', 'true');
-    t.farver.forEach(function(f){
-      var p = lav('span', 'temaPrik');
-      p.style.background = f;
-      farver.appendChild(p);
-    });
-    kn.appendChild(farver);
+    if(!laast) kn.appendChild(temaScene(id));
     var tekst = lav('span', 'temaTekst');
     tekst.appendChild(lav('span', 'temaNavn', laast ? 'Hemmeligt tema' : t.navn));
     tekst.appendChild(lav('span', 'temaBeskr', laast ? 'Åbnes efter ' + KOST_TEMA_DAGE + ' dage i træk' : t.beskrivelse));
@@ -2026,6 +2180,11 @@ function laesHoejt(tekst, knap){
     knap.textContent = 'Læs højt';
     return;
   }
+  knap.textContent = 'Stop oplæsning';
+  sigHoejt(tekst, function(){ taler = false; knap.textContent = 'Læs højt'; });
+}
+
+function sigHoejt(tekst, slut){
   var u = new SpeechSynthesisUtterance(tekst);
   u.lang = 'da-DK';
   u.rate = 0.9;
@@ -2033,11 +2192,9 @@ function laesHoejt(tekst, knap){
   for(var i = 0; i < stemmer.length; i++){
     if(stemmer[i].lang && stemmer[i].lang.toLowerCase().indexOf('da') === 0){ u.voice = stemmer[i]; break; }
   }
-  var slut = function(){ taler = false; knap.textContent = 'Læs højt'; };
   u.onend = slut;
   u.onerror = slut;
   taler = true;
-  knap.textContent = 'Stop oplæsning';
   window.speechSynthesis.speak(u);
 }
 
@@ -2196,7 +2353,7 @@ function tegnFlowPause(side){
 function tegnFlowFaerdig(side){
   var F = S.flow;
   var ud = lav('div', 'flowFaerdig');
-  ud.appendChild(lav('div', 'flowStjerne', '★'));
+  ud.appendChild(temaScene(S.tema));
   ud.appendChild(lav('h1', 'flowTitel', tema().t.faerdig(S.navn)));
   ud.appendChild(lav('p', 'flowBeskr', 'Du er færdig med ' + F.program.navn + '.'));
   var n = F.program.ovelser.length;
@@ -2263,6 +2420,8 @@ function faneSynlig(f){
   if(f === 'kostplan') return harKostplan();
   if(f === 'traening') return modulSynlig('traening') && S.programmer.length > 0;
   if(f === 'belonninger') return visPille();
+  if(f === 'dag') return modulSynlig('dagsplan');
+  if(f === 'folk') return modulSynlig('paaarbejde');
   // Aktiviteter hører til samme modul som Kalender (personalet slår dem til/fra sammen)
   if(f === 'aktiviteter') return modulSynlig('kalender');
   return modulSynlig(f);
