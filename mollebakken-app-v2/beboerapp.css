@@ -4,6 +4,10 @@
 .baFaner{ display:flex; background:#EAE6DD; border-radius:12px; padding:3px; gap:3px; margin-bottom:16px; }
 .baFane{ flex:1 1 0; min-width:0; min-height:46px; border-radius:10px; background:none; color:var(--ny-sort); font-size:15px; font-weight:700; padding:0 4px; }
 .baFane.valgt{ background:var(--ny-sort); color:#fff; }
+/* Telefon: to rækker, så navnene kan læses */
+@media (max-width:699px){
+  .baFaner{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); }
+}
 .baTitel{ margin:14px 0 4px; }
 .baFaelles{ margin-top:32px; }
 .baTilbage{ margin-bottom:16px; }

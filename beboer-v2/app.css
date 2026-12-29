@@ -773,6 +773,69 @@ body.kalAaben{ overflow:hidden; }
 .temaKnap .scene{ flex:none; width:108px; height:72px; border-radius:12px; }
 .temaKnap{ padding:10px; }
 
+/* ==================================================================
+   DAGENS MÅL, PRÆMIER OG BILLEDER
+   ================================================================== */
+.tegning{ display:block; width:100%; height:100%; }
+.billedFelt{
+  display:flex; align-items:center; justify-content:center; overflow:hidden; height:190px;
+  background: var(--knap-bg); color: var(--knap-fg);
+}
+.billedFelt img{ display:block; width:100%; height:100%; object-fit:cover; }
+.billedFelt.lille{ flex:none; width:96px; height:76px; border-radius:14px; }
+.billedFelt.mini{ flex:none; width:60px; height:46px; border-radius:10px; }
+.billedFelt.mini > svg:not(.tegning), .billedFelt.lille > svg:not(.tegning){ width:32px; height:32px; }
+
+.kostKort{ overflow:hidden; }
+.kostKort > .billedFelt{ margin:-18px -18px 14px; }
+.kostKort > h2{ font-size:28px; overflow-wrap:anywhere; hyphens:auto; margin-bottom:14px; }
+.kostType{ margin:0 0 2px; font-weight:700; color: var(--ink-2); }
+
+.maalKort{ background: var(--kort); border:3px solid var(--accent); border-radius:26px; overflow:hidden; scroll-margin:16px; }
+.maalTop{ position:relative; }
+.maalMaerke{
+  position:absolute; left:14px; top:14px; padding:5px 14px; border-radius:999px;
+  background: var(--accent); color: var(--accent-ink); font-size:17px; font-weight:800;
+}
+.maalInd{ padding:16px 20px 18px; }
+.maalInd h2, .maalFest h2{ font-size:32px; overflow-wrap:anywhere; hyphens:auto; }
+.maalLille{ margin:4px 0 0; font-size:18px; font-weight:600; color: var(--ink-2); line-height:1.35; }
+.maalCirkler{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.maalCirkel{ display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; border:3px solid var(--ink-2); }
+.maalCirkel.klar{ background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.maalCirkel.venter{ border-style:dashed; }
+.maalCirkel svg{ width:24px; height:24px; }
+.maalSig{
+  flex:1; min-width:0; margin:0; min-height:72px; display:flex; align-items:center; padding:10px 16px;
+  border:2px dashed var(--ink-2); border-radius:16px; font-size:19px; font-weight:700; line-height:1.3;
+}
+.maalFest{ padding:28px 20px 18px; text-align:center; }
+.maalFestIkon{
+  display:flex; align-items:center; justify-content:center; width:96px; height:96px; margin:0 auto 14px;
+  border-radius:50%; background: var(--accent); color: var(--accent-ink);
+}
+.maalFestIkon svg{ width:54px; height:54px; }
+.maalPlus{ margin:8px 0 0; font-family: var(--font-display); font-weight: var(--display-vaegt); font-size:28px; }
+.maalVandt{ margin:8px 0 0; font-size:21px; font-weight:800; overflow-wrap:anywhere; }
+.maalFest .knap{ margin-top:18px; }
+.maalBjaelke{ margin:14px 0 8px; }
+@media (prefers-reduced-motion:no-preference){
+  .maalFestIkon{ animation: maalHop .5s ease-out; }
+  @keyframes maalHop{ from{ transform:scale(.4); } 70%{ transform:scale(1.12); } }
+}
+.maalPoint{ text-align:center; margin-bottom:26px; }
+.maalPrListe{ display:grid; gap:12px; }
+.maalPr{ display:flex; align-items:center; gap:14px; padding:12px; margin:0; }
+.maalPr.vundet{ border:3px solid var(--accent); }
+.maalPrTekst{ min-width:0; }
+.maalPrNavn{ font-size:21px; font-weight:800; line-height:1.2; overflow-wrap:anywhere; hyphens:auto; }
+.maalScene{ padding:0; overflow:hidden; }
+.maalScene .scene{ height:auto; aspect-ratio:400 / 180; }
+.maalSceneTekst{ padding:14px 18px 18px; }
+.kalValg.tre{ grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; }
+.kalValg.tre .knap{ padding:10px 4px; font-size:18px; }
+:root[data-tema="dyr"] .maalKort{ border-radius:28px; }
+
 /* Meget små telefoner */
 @media (max-width:359px){
   .temaKnap .scene{ width:64px; height:56px; }
@@ -794,6 +857,8 @@ body.kalAaben{ overflow:hidden; }
   .hjemGitter.enSpalte{ grid-template-columns: minmax(0, 1fr); }
   .nuKort .scene{ height:250px; }
   .nuTitel{ font-size:44px; }
+  .billedFelt:not(.lille):not(.mini){ height:260px; }
+  .maalPrListe{ grid-template-columns:1fr 1fr; }
   .temaGruppe{ grid-template-columns: 1fr 1fr; }
   .medaljer{ grid-template-columns: repeat(4, 1fr); }
   .madTilbage{ width:auto; }

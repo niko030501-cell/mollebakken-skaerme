@@ -28,6 +28,7 @@ var S = {
   madplan: {}, visMad: false,
   kostRegler: [], kostAfkryds: {},   // kostplan: regler og afkrydsninger ("regelId|YYYY-MM-DD" -> true)
   kostUrls: {}, kostUrlTid: 0,       // signerede billed-URL'er (privat bucket)
+  maalData: null, maalSvar: null, maalValgt: null,   // dagens mål, point og præmier (null = findes ikke i databasen endnu)
   kalendere: [], kalValg: 'denne',
   plakater: [], appAkt: [],         // fælles aktiviteter: Canva-plakater og aktiviteter fra personaleappen
   offline: false, indlaest: false, flow: null,
@@ -36,7 +37,7 @@ var S = {
 var pollTimer = null;
 
 // Moduler personalet kan slå til/fra (nøglerne står i mollebakken-app-v2, BEBOERAPP_MODULER):
-// dagsplan, traening, mad, paaarbejde, kalender, statistik, tema. Intet gemt = synligt.
+// dagsplan, maal, traening, mad, paaarbejde, kalender, statistik, tema. Intet gemt = synligt.
 function modulSynlig(noegle){
   return !S.modulerFra[noegle];
 }
@@ -388,6 +389,7 @@ async function proeveSvar(navn, args){
   if(navn === 'beboer_min_dag') return { data: proeveData.dagsplan };
   if(navn === 'beboer_synlighed') return { data: proeveData.fra };
   if(navn === 'beboer_kost_hent') return { data: { regler: proeveData.kostRegler, afkrydsning: [] } };
+  if(navn === 'beboer_maal_hent') return proeveData.maalData ? { data: JSON.parse(JSON.stringify(proeveData.maalData)) } : { fejl: 'fejl' };
   if(navn === 'beboer_madplan' && sb){
     var res = await sb.from('madplan').select('dag,ret').eq('uge_start', args.p_uge_start);
     return res.error ? { fejl: 'fejl' } : { data: res.data };
@@ -402,6 +404,8 @@ function startProeve(){
     if(!e.data || e.data.type !== 'beboer-proeve') return;
     var d = e.data.data;
     var nyBeboer = !proeveData || proeveData.navn !== d.navn;
+    var nytMaal = nyBeboer || JSON.stringify(proeveData.maalData) !== JSON.stringify(d.maalData);
+    var nyVis = !!d.vis && (!proeveData || proeveData.vis !== d.vis);
     if(nyBeboer || proeveData.tema !== d.tema) S.tema = TEMAER[d.tema] ? d.tema : 'standard';
     proeveData = d;
     S.token = 'proeve';
@@ -417,10 +421,22 @@ function startProeve(){
       S.fane = 'hjem';
       S.visMad = false;
       S.kostAfkryds = {};
+      S.maalSvar = null;
+      S.maalValgt = null;
       if(S.flow) stopFlow();
-      hentAlt();
     }
+    if(nytMaal){
+      skrivMaalKoe([]);
+      maalVersion++;
+      S.maalData = null;
+      if(d.maalData) maalModtaget(JSON.parse(JSON.stringify(d.maalData)));
+    }
+    // Personalet skiftede fane: vis den side, de retter i
+    if(nyVis && !S.flow){ S.fane = d.vis === 'maal' ? 'hjem' : d.vis; S.visMad = false; S.belValg = 'praemier'; S.forrigeFane = 'hjem'; }
+    if(nyBeboer) hentAlt();
     if(!S.flow) tegn();
+    if(nyVis && !S.flow) window.scrollTo(0, 0);
+    if((nyVis || (nytMaal && S.maalSvar)) && d.vis === 'maal' && !S.flow) maalVisKort();
   });
   window.parent.postMessage({ type: 'beboer-proeve-klar' }, window.location.origin);
 }
@@ -458,6 +474,9 @@ function logUdLokalt(besked){
   S.kostAfkryds = {};
   S.kostUrls = {};
   S.kostUrlTid = 0;
+  S.maalData = null;
+  S.maalSvar = null;
+  S.maalValgt = null;
   S.kalValg = 'denne';
   S.visMad = false;
   S.fejl = besked || '';
@@ -465,6 +484,8 @@ function logUdLokalt(besked){
   lagSkriv(NOEGLE_CACHE, null);
   lagSkriv(NOEGLE_KOE, null);
   lagSkriv(NOEGLE_KOSTKOE, null);
+  lagSkriv(NOEGLE_MAALKOE, null);
+  lagSkriv(NOEGLE_POINTSET, null);
   lagSkriv(NOEGLE_UDFOERT, null);
   lagSkriv(NOEGLE_TEMA_AFVENTER, null);
   stopFlow();
@@ -517,6 +538,7 @@ async function hentAlt(){
   var iMorgen = new Date(nu); iMorgen.setDate(iMorgen.getDate() + 1);
 
   var madUgeNoegler = madUgerAtHente(nu);
+  var maalFoer = maalVersion;
 
   var svar;
   try {
@@ -538,7 +560,8 @@ async function hentAlt(){
         .gte('dato', aktHentPeriode(nu).fra).lte('dato', aktHentPeriode(nu).til).eq('aktiv', true)
         .order('dato').order('titel'),
       sb.from('aktiviteter').select('dag,aktivitet,uge_start,sted,tid')
-        .in('uge_start', aktUgeStarter(nu))
+        .in('uge_start', aktUgeStarter(nu)),
+      rpc('beboer_maal_hent', { p_token: S.token })
     ]);
   } catch(e){
     S.offline = true;
@@ -597,19 +620,22 @@ async function hentAlt(){
       // Mens en afkrydsning er undervejs, beholdes den lokale tilstand (ellers ville den blinke tilbage)
       if(kostIgang === 0) S.kostAfkryds = kostAfkrydsFraServer(kostSvar.data.afkrydsning || []);
     }
+    // Mål: fejler hentningen, beholdes det senest kendte. Er der trykket imens, er svaret for gammelt.
+    var maalSvar = svar[11];
+    if(!maalSvar.fejl && maalSvar.data && Array.isArray(maalSvar.data.maal) && maalFoer === maalVersion) maalModtaget(maalSvar.data);
     gemCache();
   }
   S.indlaest = true;
   // Under en træning tegnes skærmen ikke om (billede og nedtælling må ikke nulstilles)
   if(!S.flow) tegn();
-  if(!S.offline){ flushKoe(); sendAfventendeTema(); kostFlushKoe(); kostHentUrler(); }
+  if(!S.offline){ flushKoe(); sendAfventendeTema(); kostFlushKoe(); maalFlushKoe(); kostHentUrler(); }
 }
 
 function gemCache(){
   lagSkriv(NOEGLE_CACHE, JSON.stringify({
     navn: S.navn, tema: S.tema, programmer: S.programmer, dagsplan: S.dagsplan, traeninger: S.traeninger,
     madplan: S.madplan, kalendere: S.kalendere, plakater: S.plakater, appAkt: S.appAkt, modulerFra: S.modulerFra,
-    kostRegler: S.kostRegler, kostAfkryds: S.kostAfkryds
+    kostRegler: S.kostRegler, kostAfkryds: S.kostAfkryds, maalData: S.maalData
   }));
 }
 
@@ -775,6 +801,8 @@ function tegnHjem(side){
 
   var idagProg = harTraening() ? idagsProgrammer(nu) : [];
   var iDagsplan = tegnNuKort(venstre, hoejre, nu, idagProg);
+  // På tablet er der plads til målet ved siden af, så det kan ses uden at rulle
+  tegnMaalKort(window.matchMedia('(min-width:700px)').matches ? hoejre : venstre, nu);
 
   // Dagens træning får sit eget kort, når den ikke allerede kan startes fra det store kort
   if(idagProg.length > 0 && !iDagsplan){
@@ -927,7 +955,7 @@ function tegnNuKort(venstre, hoejre, nu, idagProg){
   var harStart = false;
 
   var kort = lav('section', 'nuKort');
-  kort.appendChild(temaScene(S.tema));
+  kort.appendChild(temaSceneMedTing());
   var ind = lav('div', 'nuInd');
   ind.appendChild(ikonFelt(r ? aktIkon(r.aktivitet) : 'hjem', 'stor'));
   if(!r){
@@ -2449,7 +2477,8 @@ function tegnFlowStop(side){
 
 // ---------- Kostplan og medaljer ----------
 // Regler og afkrydsninger hentes med beboer_kost_hent (kun beboerens egne, udledt af token).
-// Point, dage i træk og medaljer GEMMES ikke: alt regnes ud her fra afkrydsningerne.
+// Dage i træk og medaljer GEMMES ikke: de regnes ud her fra afkrydsningerne. Point kommer fra mål
+// (se nedenfor); måltider giver kun flueben. Findes mål ikke i databasen endnu, regnes point som før.
 // Dage regnes i enhedens lokale tid. Ingen straf: point og medaljer mistes aldrig.
 
 var KOST_PUNKT_MAALTID = 10;     // point for hvert måltid, der er markeret som fulgt
@@ -2484,18 +2513,18 @@ function harTraening(){
   return modulSynlig('traening') && S.programmer.length > 0;
 }
 
-// Pillen vises, når borgeren har kostplan eller træning (point kommer fra kostplanen)
+// Pillen vises, når borgeren har mål, kostplan eller træning
 function visPille(){
-  return harKostplan() || harTraening();
+  return harMaal() || harKostplan() || harTraening();
 }
 
 function pointPille(){
-  var st = kostStatistik(new Date());
+  var point = pointNu();
   var k = lav('button', 'pointPille');
   k.type = 'button';
-  k.setAttribute('aria-label', 'Dine point: ' + st.punkter + '. Åbn Mine belønninger.');
+  k.setAttribute('aria-label', 'Dine point: ' + point + '. Åbn Mine belønninger.');
   k.appendChild(svgIkon(MEDALJE_STIER.stjerne, 2));
-  k.appendChild(lav('span', 'pointTal', String(st.punkter)));
+  k.appendChild(lav('span', 'pointTal', String(point)));
   k.addEventListener('click', function(){
     S.forrigeFane = S.fane;
     S.visMad = false;
@@ -2639,6 +2668,7 @@ function kostAlleStier(){
     if(r.maaltid && r.maaltid.billede_sti) s[r.maaltid.billede_sti] = true;
     (r.punkter || []).forEach(function(p){ if(p.billede_sti) s[p.billede_sti] = true; });
   });
+  if(S.maalData) S.maalData.maal.concat(S.maalData.praemier).forEach(function(x){ if(x.billede_sti) s[x.billede_sti] = true; });
   return Object.keys(s);
 }
 
@@ -2657,7 +2687,7 @@ async function kostHentUrler(){
     if(!svar.error && svar.data && svar.data.urls){
       Object.keys(svar.data.urls).forEach(function(s){ S.kostUrls[s] = svar.data.urls[s]; });
       S.kostUrlTid = Date.now();
-      if(!S.flow && (S.fane === 'kostplan')) tegn();
+      if(!S.flow && (S.fane === 'kostplan' || harMaal())) tegn();
     }
   } catch(e){ /* offline: ikon vises i stedet */ }
   kostUrlBusy = false;
@@ -2693,15 +2723,18 @@ function kostPunktTekst(r){
 function kostMaaltidKort(r, iso){
   var fulgt = kostFulgt(r.id, iso);
   var k = lav('div', 'kort kostKort' + (fulgt ? ' fulgt' : ''));
-  var hoved = lav('div', 'kostKortHoved');
-  hoved.appendChild(kostSymbolEl(r.maaltid.ikon, r.maaltid.billede_sti, 64, 'kostStor'));
-  hoved.appendChild(lav('h2', null, r.maaltid.navn));
-  k.appendChild(hoved);
+  var b = tegningForMaaltid(r);
+  k.appendChild(billedFelt(b.ikon, b.sti, '', r.maaltid.ikon || 'aftensmad'));
+  k.appendChild(lav('p', 'kostType', r.maaltid.navn));
+  k.appendChild(lav('h2', null, b.navn));
 
+  // Er der kun én ting uden mængde, står den allerede i overskriften
   var ul = lav('ul', 'kostPunkter');
-  (r.punkter || []).forEach(function(p){
+  var flere = r.punkter.length > 1 || (r.punkter[0] && r.punkter[0].maengde);
+  (flere ? r.punkter : []).forEach(function(p){
     var li = lav('li', 'kostPunkt');
-    if(p.ikon || p.billede_sti) li.appendChild(kostSymbolEl(p.ikon, p.billede_sti, 44, 'kostLille'));
+    var ikon = tegningFindes(p.ikon) ? p.ikon : (p.ikon || p.billede_sti ? p.ikon : tegningGaet(p.navn));
+    if(ikon || p.billede_sti) li.appendChild(billedFelt(ikon, p.billede_sti, 'mini'));
     var tekst = lav('span', 'kostPunktTekst');
     tekst.appendChild(lav('span', 'kostPunktNavn', p.navn));
     if(p.maengde) tekst.appendChild(lav('span', 'kostMaengde', p.maengde));
@@ -2711,14 +2744,14 @@ function kostMaaltidKort(r, iso){
   k.appendChild(ul);
 
   if(!fulgt){
-    var knap = lav('button', 'knap accent kostFulgtKnap', 'Jeg har fulgt planen');
+    var knap = lav('button', 'knap accent kostFulgtKnap', 'Jeg har spist');
     knap.type = 'button';
     knap.addEventListener('click', function(){ kostMarker(r, iso, true); });
     k.appendChild(knap);
   } else {
     var maerke = lav('div', 'kostFulgtMaerke');
     maerke.appendChild(lav('span', 'kostFlueben', '✓'));
-    maerke.appendChild(lav('span', null, 'Fulgt planen'));
+    maerke.appendChild(lav('span', null, 'Spist'));
     k.appendChild(maerke);
     var fortryd = lav('button', 'kostFortryd', 'Fortryd');
     fortryd.type = 'button';
@@ -2803,11 +2836,12 @@ function tegnKostplan(side){
     regler.forEach(function(r){ side.appendChild(kostMaaltidKort(r, iso)); });
     var antalFulgt = regler.filter(function(r){ return kostFulgt(r.id, iso); }).length;
     if(antalFulgt === regler.length){
-      var pt = regler.length * KOST_PUNKT_MAALTID + KOST_PUNKT_HELDAG;
+      // Måltider giver kun flueben. Uden mål i databasen regnes point stadig som før.
+      var pt = S.maalData ? '' : ' +' + (regler.length * KOST_PUNKT_MAALTID + KOST_PUNKT_HELDAG) + ' point';
       var flot = lav('div', 'kostFlot');
       flot.setAttribute('role', 'status');
       flot.appendChild(lav('span', 'kostFlotStjerne', '★'));
-      flot.appendChild(lav('span', null, 'Flot! Hele dagen fulgt. +' + pt + ' point'));
+      flot.appendChild(lav('span', null, 'Flot! Hele dagen fulgt.' + pt));
       side.appendChild(flot);
     }
   }
@@ -2825,23 +2859,25 @@ function tegnKostplan(side){
 
 // ---- Fanen Medaljer ----
 
-// Siden Mine belønninger: vælger Kostplan / Træning (skjules, hvis borgeren kun har én del)
+// Siden Mine belønninger: vælger Præmier / Kostplan / Træning (skjules, hvis borgeren kun har én del)
 function tegnBelonninger(side){
   side.appendChild(tilbageKnap(S.forrigeFane && S.forrigeFane !== 'belonninger' ? S.forrigeFane : 'hjem'));
   var hoved = lav('header', 'hoved');
   hoved.appendChild(lav('h1', null, 'Mine belønninger'));
   side.appendChild(hoved);
 
-  var delK = harKostplan(), delT = harTraening();
-  if(S.belValg !== 'kost' && S.belValg !== 'traening') S.belValg = delK ? 'kost' : 'traening';
-  if(S.belValg === 'kost' && !delK) S.belValg = 'traening';
-  if(S.belValg === 'traening' && !delT) S.belValg = 'kost';
+  var dele = [];
+  if(harMaal()) dele.push(['praemier', 'Præmier']);
+  if(harKostplan()) dele.push(['kost', 'Kostplan']);
+  if(harTraening()) dele.push(['traening', 'Træning']);
+  if(dele.length === 0) return;
+  if(!dele.some(function(v){ return v[0] === S.belValg; })) S.belValg = dele[0][0];
 
-  if(delK && delT){
-    var valg = lav('div', 'kalValg');
+  if(dele.length > 1){
+    var valg = lav('div', 'kalValg' + (dele.length > 2 ? ' tre' : ''));
     valg.setAttribute('role', 'group');
     valg.setAttribute('aria-label', 'Vælg del');
-    [['kost', 'Kostplan'], ['traening', 'Træning']].forEach(function(v){
+    dele.forEach(function(v){
       var aktiv = S.belValg === v[0];
       var k = lav('button', 'knap ' + (aktiv ? 'accent' : 'lys'), v[1]);
       k.type = 'button';
@@ -2852,7 +2888,8 @@ function tegnBelonninger(side){
     side.appendChild(valg);
   }
   if(!S.indlaest){ side.appendChild(lav('p', 'tom', 'Henter …')); return; }
-  if(S.belValg === 'traening') tegnTraeningBelonning(side); else tegnKostBelonning(side);
+  if(S.belValg === 'praemier') tegnPraemier(side);
+  else if(S.belValg === 'traening') tegnTraeningBelonning(side); else tegnKostBelonning(side);
 }
 
 function tegnKostBelonning(side){
@@ -2929,12 +2966,357 @@ function tegnKostBelonning(side){
     : Math.min(st.raekke, KOST_TEMA_DAGE) + ' af ' + KOST_TEMA_DAGE + ' dage i træk. Så åbnes et hemmeligt tema.'));
   side.appendChild(hk);
 
-  // Samlede point
+  // Samlede point (står under Præmier, når beboeren har mål)
+  if(harMaal()) return;
   var pk = lav('div', 'kort kostPoint');
-  pk.appendChild(lav('div', 'kostPointTal', String(st.punkter)));
+  pk.appendChild(lav('div', 'kostPointTal', String(pointNu())));
   pk.appendChild(lav('div', 'statLabel', 'point i alt'));
-  pk.appendChild(lav('p', 'meta', KOST_PUNKT_MAALTID + ' point for hvert måltid + ' + KOST_PUNKT_HELDAG + ' ekstra for en hel dag. Du beholder altid dine point.'));
+  pk.appendChild(lav('p', 'meta', (S.maalData ? '' : KOST_PUNKT_MAALTID + ' point for hvert måltid + ' + KOST_PUNKT_HELDAG + ' ekstra for en hel dag. ') + 'Du beholder altid dine point.'));
   side.appendChild(pk);
+}
+
+// ---------- Dagens mål, point og præmier ----------
+// Hentes med beboer_maal_hent. S.maalData er serverens svar (null = databasen kender ikke mål endnu,
+// så regnes point som før). Flueben lægges i en kø og sendes derfra; maalNu() er svaret + køen, så
+// skærmen passer med det samme, også uden net. Der trækkes aldrig point fra.
+
+var NOEGLE_MAALKOE = 'bv2_maalkoe';
+var NOEGLE_POINTSET = 'bv2_point_set';   // de point beboeren sidst har set, så nye point kan fejres
+var maalVersion = 0;                     // stiger ved hvert flueben, så et ældre svar ikke vinder
+var maalKoeBusy = false;
+
+function harMaal(){
+  return !!S.maalData && modulSynlig('maal') && (S.maalData.maal.length > 0 || S.maalData.praemier.length > 0);
+}
+
+function laesMaalKoe(){
+  try { return JSON.parse(lagLaes(NOEGLE_MAALKOE) || '[]') || []; } catch(e){ return []; }
+}
+function skrivMaalKoe(k){
+  lagSkriv(NOEGLE_MAALKOE, k.length > 0 ? JSON.stringify(k) : null);
+}
+
+// Samme regler som beboer_maal_saet og beboer_maal_fortryd i databasen
+function maalAnvend(d, post){
+  var m = d.maal.find(function(x){ return x.id === post.maal_id; });
+  if(!m) return;
+  var i = d.flueben.findIndex(function(f){ return f.maal_id === post.maal_id && f.dato === post.dato && f.nr === post.nr; });
+  if(post.til){
+    if(i >= 0) return;
+    var straks = m.hvem === 'beboer';
+    d.flueben.push({ maal_id: m.id, dato: post.dato, nr: post.nr, point: m.point, sat_af: 'beboer', godkendt: straks });
+    if(straks){ d.point += m.point; d.optjent += m.point; }
+    d.praemier.forEach(function(p){ if(p.point <= d.point) p.vundet = true; });
+  } else if(i >= 0){
+    var f = d.flueben[i];
+    if(f.sat_af !== 'beboer' || (f.godkendt && m.hvem !== 'beboer')) return;
+    d.flueben.splice(i, 1);
+    if(f.godkendt){ d.point -= f.point; d.optjent -= f.point; }
+  }
+}
+
+function maalNu(){
+  var d = JSON.parse(JSON.stringify(S.maalData));
+  laesMaalKoe().forEach(function(p){ maalAnvend(d, p); });
+  return d;
+}
+
+function pointNu(){
+  return S.maalData ? maalNu().point : kostStatistik(new Date()).punkter;
+}
+
+function maalTing(d){
+  return Math.min(TEGN_TING.length, Math.floor(d.optjent / TEGN_TING_POINT));
+}
+
+function temaSceneMedTing(){
+  var svg = temaScene(S.tema);
+  return harMaal() ? tegningTing(svg, maalTing(maalNu())) : svg;
+}
+
+// Hvad gav de nye point? foer og efter er { point, optjent }
+function maalLavSvar(foer, efter, praemier){
+  var p = praemier.filter(function(x){ return x.point > foer.point && x.point <= efter.point && !x.givet; })
+    .sort(function(a, b){ return b.point - a.point; })[0];
+  var tf = maalTing(foer), te = maalTing(efter);
+  return { plus: efter.point - foer.point, praemie: p ? p.navn : '', ting: te > tf ? TEGN_TING[te - 1][0] : '' };
+}
+
+function maalHuskSet(d){
+  lagSkriv(NOEGLE_POINTSET, JSON.stringify({ point: d.point, optjent: d.optjent }));
+}
+
+// Nyt svar fra serveren. Har personalet givet point siden sidst, vises det på forsiden.
+function maalModtaget(d){
+  if(typeof d.optjent !== 'number') d.optjent = 0;
+  S.maalData = d;
+  if(laesMaalKoe().length > 0) return;
+  var set = null;
+  try { set = JSON.parse(lagLaes(NOEGLE_POINTSET) || 'null'); } catch(e){ /* ignorer */ }
+  // Kun point fra mål fejres. Første gang (og når gamle point gemmes) sker der ikke noget.
+  if(set && d.optjent > set.optjent && modulSynlig('maal')){
+    S.maalSvar = maalLavSvar({ point: d.point - (d.optjent - set.optjent), optjent: set.optjent }, d, d.praemier);
+  }
+  maalHuskSet(d);
+}
+
+function maalGaelder(m, iso){
+  return m.gyldig_fra <= iso && (m.ugedage || []).indexOf(UGEDAGE[lokalDato(iso).getDay()]) >= 0;
+}
+
+function maalTal(d, m, iso){
+  var l = d.flueben.filter(function(f){ return f.maal_id === m.id && f.dato === iso; });
+  var klar = l.filter(function(f){ return f.godkendt; }).length;
+  return { klar: klar, venter: l.length - klar, ialt: l.length, slut: l.length >= m.antal };
+}
+
+function maalLaeg(post){
+  var k = laesMaalKoe();
+  k.push(post);
+  skrivMaalKoe(k);
+  maalVersion++;
+}
+
+function maalFaerdig(m){
+  var iso = datoISO(new Date());
+  var foer = maalNu();
+  var brugt = foer.flueben.filter(function(f){ return f.maal_id === m.id && f.dato === iso; }).map(function(f){ return f.nr; });
+  var nr = 1;
+  while(brugt.indexOf(nr) >= 0) nr++;
+  if(nr > m.antal || m.hvem === 'personale') return;
+  maalLaeg({ maal_id: m.id, dato: iso, nr: nr, til: true });
+  var efter = maalNu();
+  S.maalSvar = m.hvem === 'godkendes' ? { venter: true } : maalLavSvar(foer, efter, efter.praemier);
+  S.maalSvar.fortryd = { maal_id: m.id, dato: iso, nr: nr, til: false };
+  maalEfterTryk(efter);
+}
+
+function maalFortryd(post){
+  maalLaeg(post);
+  S.maalSvar = null;
+  maalEfterTryk(maalNu());
+}
+
+function maalEfterTryk(d){
+  maalHuskSet(d);
+  gemCache();
+  tegn();
+  maalVisKort();
+  maalFlushKoe();
+}
+
+function maalVisKort(){
+  var k = document.getElementById('maalKort');
+  if(k) k.scrollIntoView({ block: 'nearest' });
+}
+
+// Sendes i den rækkefølge, der blev trykket. nr gør, at et gentaget forsøg ikke giver dobbelt point.
+async function maalFlushKoe(){
+  if(maalKoeBusy || !S.token) return;
+  maalKoeBusy = true;
+  var afvist = false;
+  try {
+    while(S.token && laesMaalKoe().length > 0){
+      var p = laesMaalKoe()[0];
+      var res = await rpc(p.til ? 'beboer_maal_saet' : 'beboer_maal_fortryd', {
+        p_token: S.token, p_maal_id: p.maal_id, p_dato: p.dato, p_nr: p.nr
+      });
+      if(res.fejl === 'ingen_forbindelse' || res.fejl === 'ikke_logget_ind') break;
+      skrivMaalKoe(laesMaalKoe().slice(1));
+      if(res.fejl) afvist = true;
+      else if(S.maalData) maalAnvend(S.maalData, p);
+      maalVersion++;
+    }
+  } finally {
+    maalKoeBusy = false;
+  }
+  if(!S.token) return;
+  if(afvist){ S.maalSvar = null; hentAlt(); }   // fx slettet af personalet imens: hent det rigtige
+  else gemCache();
+}
+
+// ---- Tegning ----
+
+// Eget billede (signeret URL), tegning eller ikon. ikon2 bruges, når der ikke er andet.
+function billedFelt(ikon, sti, klasse, ikon2){
+  var boks = lav('div', 'billedFelt' + (klasse ? ' ' + klasse : ''));
+  var tegn2 = function(){
+    boks.textContent = '';
+    boks.appendChild(tegning(ikon) || kostIkon(kostIkonFind(ikon) ? ikon : (ikon2 || 'stjerne'), 56, 1.6));
+  };
+  if(sti && S.kostUrls[sti]){
+    var img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', function(){ S.kostUrlTid = 0; tegn2(); });
+    img.src = S.kostUrls[sti];
+    boks.appendChild(img);
+  } else tegn2();
+  return boks;
+}
+
+function maalKnap(tekst, klasse, ved, ikon){
+  var k = lav('button', klasse);
+  k.type = 'button';
+  if(ikon) k.appendChild(svgIkon(ikon, 3));
+  k.appendChild(lav('span', null, tekst));
+  k.addEventListener('click', ved);
+  return k;
+}
+
+function maalTilPraemier(){
+  S.maalSvar = null;
+  S.forrigeFane = 'hjem';
+  S.belValg = 'praemier';
+  S.fane = 'belonninger';
+  tegn();
+  window.scrollTo(0, 0);
+}
+
+function maalNaestePraemie(d){
+  return d.praemier.filter(function(p){ return !p.vundet; }).sort(function(a, b){ return a.point - b.point; })[0] || null;
+}
+
+function maalVej(boks, d){
+  var n = maalNaestePraemie(d);
+  if(!n) return;
+  var fra = 0;
+  d.praemier.forEach(function(p){ if(p.vundet && p.point < n.point) fra = Math.max(fra, p.point); });
+  var pct = Math.max(4, Math.min(100, Math.round((d.point - fra) / (n.point - fra) * 100)));
+  var bj = lav('div', 'bjaelke maalBjaelke');
+  bj.setAttribute('role', 'progressbar');
+  bj.setAttribute('aria-valuemin', '0');
+  bj.setAttribute('aria-valuemax', '100');
+  bj.setAttribute('aria-valuenow', String(pct));
+  bj.setAttribute('aria-label', 'Vej til næste præmie');
+  var fyld = lav('div', 'bjaelkeFyld');
+  fyld.style.width = pct + '%';
+  bj.appendChild(fyld);
+  boks.appendChild(bj);
+  boks.appendChild(lav('p', 'maalLille', Math.max(0, n.point - d.point) + ' point til: ' + n.navn));
+}
+
+function maalFestKort(ikon, titel){
+  var k = lav('section', 'maalKort maalFest');
+  k.id = 'maalKort';
+  k.setAttribute('role', 'status');
+  var c = lav('div', 'maalFestIkon');
+  c.appendChild(svgIkon(ikon, 2.5));
+  k.appendChild(c);
+  k.appendChild(lav('h2', null, titel));
+  return k;
+}
+
+function tegnMaalSvar(d){
+  var s = S.maalSvar, k;
+  if(s.venter){
+    k = maalFestKort(AKT_IKONER.ja, 'Godt, ' + S.navn + '!');
+    k.appendChild(lav('p', 'maalLille', 'Du får dine point, når personalet har godkendt.'));
+  } else {
+    k = maalFestKort(MEDALJE_STIER.stjerne, tema().t.faerdig(S.navn));
+    k.appendChild(lav('p', 'maalPlus', '+' + s.plus + ' point'));
+    if(s.praemie) k.appendChild(lav('p', 'maalVandt', 'Du har vundet: ' + s.praemie + '!'));
+    else if(s.ting) k.appendChild(lav('p', 'maalVandt', 'Ny ting i dit billede: ' + s.ting.toLowerCase() + '!'));
+    maalVej(k, d);
+  }
+  k.appendChild(maalKnap('Videre', 'knap accent nuKnap', function(){ S.maalSvar = null; tegn(); maalVisKort(); }));
+  if(s.fortryd) k.appendChild(maalKnap('Fortryd', 'kostFortryd', function(){ maalFortryd(s.fortryd); }));
+  return k;
+}
+
+// Forsiden: ét mål ad gangen. Mål der ikke nås, forsvinder stille, når dagen er slut.
+function tegnMaalKort(rodEl, nu){
+  if(!harMaal()) return;
+  var d = maalNu(), iso = datoISO(nu);
+  if(S.maalSvar){ rodEl.appendChild(tegnMaalSvar(d)); return; }
+  var alle = d.maal.filter(function(m){ return maalGaelder(m, iso); });
+  if(alle.length === 0) return;
+  var mangler = alle.filter(function(m){ return !maalTal(d, m, iso).slut; });
+  if(mangler.length === 0){
+    var venter = alle.some(function(m){ return maalTal(d, m, iso).venter > 0; });
+    var fk = maalFestKort(MEDALJE_STIER.pokal, 'Alle mål er klaret');
+    fk.appendChild(lav('p', 'maalLille', venter ? 'Personalet skal godkende. Så får du dine sidste point.' : 'Du har ' + d.point + ' point'));
+    fk.appendChild(maalKnap(d.praemier.length > 0 ? 'Se dine præmier' : 'Se dine point', 'knap nuKnap', maalTilPraemier));
+    rodEl.appendChild(fk);
+    return;
+  }
+  var m = mangler.find(function(x){ return x.id === S.maalValgt; }) || mangler[0];
+  var t = maalTal(d, m, iso);
+  var kort = lav('section', 'maalKort');
+  kort.id = 'maalKort';
+  var top = lav('div', 'maalTop');
+  top.appendChild(billedFelt(m.ikon, m.billede_sti));
+  top.appendChild(lav('span', 'maalMaerke', 'Dagens mål'));
+  kort.appendChild(top);
+  var ind = lav('div', 'maalInd');
+  ind.appendChild(lav('h2', null, m.navn));
+  var info = m.antal > 1 ? t.ialt + ' af ' + m.antal + ' gange. +' + m.point + ' point hver gang' : '+' + m.point + ' point';
+  ind.appendChild(lav('p', 'maalLille', info));
+  if(m.antal > 1){
+    var cirkler = lav('div', 'maalCirkler');
+    cirkler.setAttribute('aria-hidden', 'true');
+    for(var i = 0; i < m.antal; i++){
+      var c = lav('span', 'maalCirkel' + (i < t.klar ? ' klar' : (i < t.ialt ? ' venter' : '')));
+      if(i < t.ialt) c.appendChild(svgIkon(AKT_IKONER.ja, 3.5));
+      cirkler.appendChild(c);
+    }
+    ind.appendChild(cirkler);
+  }
+  var rk = lav('div', 'nuKnapper');
+  if(m.hvem === 'personale') rk.appendChild(lav('p', 'maalSig', 'Sig det til personalet, når du er færdig'));
+  else rk.appendChild(maalKnap(t.ialt > 0 ? 'Én mere' : 'Færdig', 'knap accent nuKnap', function(){ maalFaerdig(m); }, AKT_IKONER.ja));
+  if(window.speechSynthesis) rk.appendChild(lydKnap('Dagens mål: ' + m.navn + '. ' + info.replace('+', '') + '.' + (m.hvem === 'personale' ? ' Sig det til personalet, når du er færdig.' : '')));
+  ind.appendChild(rk);
+  if(mangler.length > 1){
+    ind.appendChild(maalKnap('Vis et andet mål', 'kostFortryd', function(){
+      S.maalValgt = mangler[(mangler.indexOf(m) + 1) % mangler.length].id;
+      tegn();
+      maalVisKort();
+    }));
+  }
+  kort.appendChild(ind);
+  rodEl.appendChild(kort);
+}
+
+// Mine belønninger: point, præmier og billedet
+function tegnPraemier(side){
+  var d = maalNu();
+  var pk = lav('div', 'kort maalPoint');
+  pk.appendChild(lav('div', 'kostPointTal', String(d.point)));
+  pk.appendChild(lav('div', 'statLabel', 'point'));
+  maalVej(pk, d);
+  pk.appendChild(lav('p', 'maalLille', 'Du beholder altid dine point.'));
+  side.appendChild(pk);
+
+  if(d.praemier.length > 0){
+    var sek = lav('section', 'sektion maalPraemier');
+    sek.appendChild(lav('h2', null, 'Præmier'));
+    var liste = lav('div', 'maalPrListe');
+    d.praemier.slice().sort(function(a, b){ return a.point - b.point; }).forEach(function(p){
+      var rk = lav('div', 'kort maalPr' + (p.vundet ? ' vundet' : ''));
+      rk.appendChild(billedFelt(p.ikon, p.billede_sti, 'lille', 'gave'));
+      var t = lav('div', 'maalPrTekst');
+      t.appendChild(lav('div', 'maalPrNavn', p.navn));
+      t.appendChild(lav('div', 'maalLille', p.givet ? 'Den har du fået' : (p.vundet ? 'Vundet! Sig det til personalet' : 'Ved ' + p.point + ' point')));
+      rk.appendChild(t);
+      liste.appendChild(rk);
+    });
+    sek.appendChild(liste);
+    side.appendChild(sek);
+  }
+
+  var ting = maalTing(d);
+  var bs = lav('section', 'sektion');
+  bs.appendChild(lav('h2', null, 'Dit billede'));
+  var bk = lav('div', 'kort maalScene');
+  bk.appendChild(temaSceneMedTing());
+  var bt = lav('div', 'maalSceneTekst');
+  bt.appendChild(lav('div', 'maalPrNavn', ting + ' af ' + TEGN_TING.length + ' ting'));
+  bt.appendChild(lav('div', 'maalLille', ting < TEGN_TING.length
+    ? 'Næste ting om ' + (TEGN_TING_POINT - d.optjent % TEGN_TING_POINT) + ' point fra dine mål'
+    : 'Dit billede er færdigt'));
+  bk.appendChild(bt);
+  bs.appendChild(bk);
+  side.appendChild(bs);
 }
 
 // ---------- Start ----------
@@ -2959,6 +3341,7 @@ function start(){
     S.modulerFra = cache.modulerFra || {};
     S.kostRegler = cache.kostRegler || [];
     S.kostAfkryds = cache.kostAfkryds || {};
+    S.maalData = cache.maalData || null;
   }
 
   rpc('beboer_session_tjek', { p_token: S.token }).then(function(res){

@@ -1299,6 +1299,8 @@
 <script src="supabase-js.min.js"></script>
 <script src="../shared/ikoner.js"></script>
 <script src="../shared/kost-ikoner.js"></script>
+<script src="../shared/tegninger.js"></script>
+<script src="../beboer-v2/scener.js"></script>
 <script src="../shared/emner.js"></script>
 <script src="../shared/moededag.js"></script>
 
@@ -6815,7 +6817,7 @@ let trOvelseGemmer = false;
 let trProgrammer = [];
 let trStatus = [];
 let trKladde = null;       // program under redigering
-let trMode = 'forside';    // forside | dag | programmer | kostplan | beboere (pr. beboer) | ovelser | log | editor | ovelseForm | regelForm
+let trMode = 'forside';    // forside | dag | programmer | kostplan | maal | praemier | beboere (pr. beboer) | ovelser | log | editor | ovelseForm | regelForm
 let trFilterBeboer = '';   // den valgte beboers id (se baValgt i beboerapp.js)
 let trLogBeboer = '';      // filter i Seneste træninger: beboer-id eller '' = alle
 let trPoll = null;
@@ -6890,6 +6892,7 @@ function trVis(){
   trPoll = setInterval(function(){
     if(aktuelSide === 'traening' && trMode === 'log' && !document.hidden) trOpdaterLog();
     if(aktuelSide === 'traening' && trMode === 'kostplan' && !kost.dialog && !document.hidden) kostHent();
+    if(aktuelSide === 'traening' && !document.hidden) mpPoll();
   }, 60000);
 }
 
@@ -6920,6 +6923,7 @@ async function trHentAlt(){
   trTegn();
   const valgt = baValgt();
   if(valgt) baHentDag(valgt.navn);
+  mpHent();
   if(!kost.data) kostHent();   // så beboerens skærm også kan vise kostplanen
 }
 
@@ -6957,10 +6961,10 @@ function trTegn(){
   if(!rod) return;
   rod.textContent = '';
   document.getElementById('trFaelles').textContent = '';
-  document.getElementById('trNytKnap').hidden = !(trToken && (trMode === 'programmer' || trMode === 'ovelser' || trMode === 'kostplan'));
+  document.getElementById('trNytKnap').hidden = !(trToken && (trMode === 'programmer' || trMode === 'ovelser' || trMode === 'kostplan' || (mp.data && (trMode === 'maal' || trMode === 'praemier'))));
   baTegnSkaerm();
   baTegnBjaelke();
-  document.getElementById('trNytTekst').textContent = trMode === 'ovelser' ? 'Ny øvelse' : (trMode === 'kostplan' ? 'Tilføj regel' : 'Nyt program');
+  document.getElementById('trNytTekst').textContent = ({ ovelser: 'Ny øvelse', kostplan: 'Tilføj måltid', maal: 'Nyt mål', praemier: 'Ny præmie' })[trMode] || 'Nyt program';
 
   if(!trToken){
     const kort = trEl('div', 'kort');
@@ -6988,7 +6992,7 @@ function trTegn(){
   if(trMode !== 'forside' && trMode !== 'dag' && trMode !== 'beboere' && trMode !== 'log'){
     const top = trEl('div', 'kort');
     const navnRække = trEl('div', 'formRække');
-    const navnLabel = trEl('label', null, 'Dit navn (vises som afsender på programmerne)');
+    const navnLabel = trEl('label', null, ['kostplan', 'regelForm', 'maal', 'praemier'].indexOf(trMode) >= 0 ? 'Dit navn (gemmes, når du retter eller godkender)' : 'Dit navn (vises som afsender på programmerne)');
     navnLabel.setAttribute('for', 'trMitNavn');
     const navnInput = document.createElement('input');
     navnInput.type = 'text';
@@ -7008,6 +7012,8 @@ function trTegn(){
   else if(trMode === 'ovelseForm') trTegnOvelseForm(rod);
   else if(trMode === 'regelForm') kostTegnForm(rod);
   else if(trMode === 'kostplan') kostTegn(rod);
+  else if(trMode === 'maal') mpTegnMaal(rod);
+  else if(trMode === 'praemier') mpTegnPraemier(rod);
   else if(trMode === 'ovelser') trTegnOvelser(rod);
   else if(trMode === 'log') trTegnLog(rod);
   else if(trMode === 'beboere') trTegnBeboere(rod);
@@ -7402,6 +7408,8 @@ function trBucketFilnavn(url){
 function trNyHovedHandling(){
   if(trMode === 'ovelser') trNyOvelse();
   else if(trMode === 'kostplan') kostNyRegel();
+  else if(trMode === 'maal') mpAabnMaal(null);
+  else if(trMode === 'praemier') mpAabnPraemie(null);
   else trNytProgram();
 }
 
@@ -7826,6 +7834,7 @@ function trTegnLogListe(){
 // Nyt modul: tilføj en linje her og brug nøglen i beboer-v2. Uden gemt række er et modul synligt.
 const BEBOERAPP_MODULER = [
   { noegle: 'dagsplan',   navn: 'Min dag',         beskrivelse: 'Det store kort på forsiden og knappen Min dag' },
+  { noegle: 'maal',       navn: 'Mål og præmier',  beskrivelse: 'Dagens mål på forsiden, præmier og billedet der vokser' },
   { noegle: 'traening',   navn: 'Træning',         beskrivelse: 'Fanen Træning og dagens træning på forsiden' },
   { noegle: 'mad',        navn: 'Mad',             beskrivelse: 'Dagens mad og ugens mad' },
   { noegle: 'paaarbejde', navn: 'På arbejde',      beskrivelse: 'Hvem der er på arbejde lige nu' },
@@ -8440,6 +8449,7 @@ if('serviceWorker' in navigator){
 </script>
 
 <script src="kostplan.js"></script>
+<script src="maal.js"></script>
 <script src="beboerapp.js"></script>
 </body>
 </html>

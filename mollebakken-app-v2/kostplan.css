@@ -122,3 +122,114 @@ body.kostDialogAaben{ overflow:hidden; }
 .kostRegelTekst .kostRegelTitel{ font-size:21px; }
 .kostRegelDage{ font-size:15px; color:var(--tekst-svag); font-weight:600; margin-top:2px; }
 .kostPunktMaengde{ font-size:14px; }
+
+/* ---- Billedlig kostplan, mål og præmier (kostplan.js og maal.js) ---- */
+.tegning{ display:block; width:100%; height:100%; }
+.kpPic{ display:flex; align-items:center; justify-content:center; overflow:hidden; width:100%; height:100%; background:#EFEBE1; color:#5F5A4E; }
+.kpPic img{ display:block; width:100%; height:100%; object-fit:cover; }
+.kpHoved{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin:4px 0 6px; }
+.kpTitel{ margin:0; font-size:22px; font-weight:800; line-height:1.2; color:var(--ny-sort); }
+.kpAfsnit{ margin:28px 0 10px; }
+.kpUnder{ margin:0 0 14px; font-size:15px; line-height:1.45; color:var(--ny-graa); max-width:66ch; }
+.kpMeta{ margin:0; font-size:15px; line-height:1.4; color:var(--ny-graa); }
+.kpSkift{ display:flex; gap:3px; padding:3px; background:#EAE6DD; border-radius:12px; }
+.kpSkiftKnap{ min-height:44px; padding:0 16px; border-radius:10px; background:none; color:var(--ny-sort); font-size:15px; font-weight:700; }
+.kpSkiftKnap.valgt{ background:var(--ny-sort); color:#fff; }
+
+.kpUgeRamme{ overflow-x:auto; padding:2px 2px 8px; }
+.kpUge{ display:grid; grid-template-columns:repeat(7, minmax(90px, 1fr)); gap:8px; min-width:680px; }
+.kpDag{ padding:8px 0; border-radius:12px; text-align:center; font-weight:800; }
+.kpDag.nu{ background:var(--ny-sort); color:#fff; }
+.kpMaaltid{ grid-column:1 / -1; margin:10px 0 0; font-size:16px; font-weight:800; }
+.kpFelt{
+  position:relative; display:flex; flex-direction:column; min-width:0; min-height:132px; padding:0; overflow:hidden;
+  background:#fff; border:1.5px solid var(--ny-streg); border-radius:16px; color:var(--ny-sort); text-align:left;
+}
+.kpFelt:hover, .kpPlus:hover, .kpNyt:hover{ border-color:var(--ny-sort); }
+.kpFelt .kpPic{ flex:none; height:80px; }
+.kpFeltTekst{ padding:7px 9px 9px; font-size:15px; font-weight:700; line-height:1.2; overflow-wrap:break-word; hyphens:auto; }
+.kpFeltTekst small{ display:block; margin-top:2px; font-size:14px; font-weight:500; color:var(--ny-graa); }
+.kpFelt.bred{ flex-direction:row; align-items:center; min-height:104px; }
+.kpFelt.bred .kpPic{ width:150px; height:auto; min-height:104px; align-self:stretch; }
+.kpFelt.bred .kpFeltTekst{ padding:10px 16px; font-size:18px; }
+.kpFelt.bred .kpFeltTekst small{ font-size:15px; }
+.kpPlus{ min-height:80px; border:2px dashed #CFC7B4; border-radius:16px; background:none; color:#5F5A4E; font-size:28px; font-weight:600; }
+.kpSpist{ position:absolute; left:8px; top:8px; width:32px; height:32px; border-radius:50%; background:#B5DDB0; color:var(--ny-sort); display:flex; align-items:center; justify-content:center; }
+
+.kpDagValg{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:6px; margin-bottom:12px; }
+.kpDagKnap{ min-height:50px; padding:0; border-radius:12px; background:#fff; border:1.5px solid var(--ny-streg); color:var(--ny-sort); font-size:15px; font-weight:800; }
+.kpDagKnap.valgt{ background:var(--ny-sort); border-color:var(--ny-sort); color:#fff; }
+
+.kpKort{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap:14px; margin-bottom:16px; }
+.kpStort{ display:flex; flex-direction:column; overflow:hidden; background:#fff; border:1.5px solid var(--ny-streg); border-radius:18px; }
+.kpStortTop{ position:relative; height:160px; }
+.kpStortInd{ display:flex; flex-direction:column; flex:1; gap:4px; padding:14px 16px 16px; }
+.kpStortNavn{ margin:0; font-size:20px; font-weight:800; line-height:1.2; overflow-wrap:break-word; }
+.kpListe{ list-style:none; margin:4px 0 0; padding:0; font-size:16px; }
+.kpListe li{ display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-top:1px solid #EFE9DB; overflow-wrap:anywhere; }
+.kpListe li:first-child{ border-top:none; }
+.kpListe li span{ color:var(--ny-graa); text-align:right; }
+.kpNed{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:12px; }
+.kpNed .bsKnap{ flex:0 0 auto; min-width:76px; }
+.kpNyt{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:150px; padding:16px;
+  border:2px dashed #CFC7B4; border-radius:18px; background:none; color:var(--ny-sort); font-size:17px; font-weight:800;
+}
+.kpNyt b{ font-size:32px; font-weight:600; line-height:1; }
+
+.kpPunkt{ display:grid; grid-template-columns:96px minmax(0, 1fr) 48px; gap:10px; align-items:center; margin-bottom:12px; }
+.kpPunktBillede{ position:relative; height:104px; padding:0; overflow:hidden; border:1.5px solid #CFC7B4; border-radius:14px; background:#EFEBE1; }
+.kpPunktSkift{ position:absolute; left:0; right:0; bottom:0; padding:4px 2px; background:#1A1A1Ad9; color:#fff; font-size:14px; font-weight:700; }
+.kpPunktFelter{ display:grid; gap:8px; min-width:0; }
+.kpPunktFelter input{ width:100%; min-height:48px; margin:0; font-size:16px; }
+.kpPunktPanel{ grid-column:1 / -1; }
+.kpGalleri{ display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:8px; padding:10px; background:#F6F3EB; border-radius:16px; }
+.kpGalValg{ min-width:0; padding:0 0 6px; overflow:hidden; border:3px solid transparent; border-radius:14px; background:#fff; color:var(--ny-sort); font-size:14px; font-weight:700; line-height:1.2; }
+.kpGalValg.valgt{ border-color:var(--ny-sort); }
+.kpGalValg .kpPic{ height:60px; margin-bottom:5px; }
+.kpGalNavn{ display:block; padding:0 4px; overflow-wrap:break-word; hyphens:auto; }
+.kpGalEget .trKnap{ width:100%; min-height:88px; padding:6px; border:2px dashed #CFC7B4; border-radius:14px; background:none; color:var(--ny-sort); font-size:14px; }
+.kpOverlap{ display:flex; align-items:center; gap:12px; min-height:52px; margin:8px 0 0; padding:10px 14px; border-radius:14px; background:#FFF1C9; color:var(--ny-sort); font-size:15px; font-weight:600; line-height:1.4; cursor:pointer; }
+.kpOverlap input{ flex:none; width:24px; height:24px; margin:0; accent-color:#1A1A1A; }
+@media (max-width:480px){
+  .kpPunkt{ grid-template-columns:84px minmax(0, 1fr) 44px; gap:8px; }
+  .kpPunkt .kostIkonKnap{ width:44px; }
+  .kpDagValg{ gap:4px; }
+  .kpDagKnap{ font-size:14px; }
+}
+
+/* Mål og præmier (maal.js) */
+.mlTal{ display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; margin-left:6px; padding:0 6px; border-radius:12px; background:var(--ny-gul); color:var(--ny-sort); font-size:14px; font-weight:800; }
+.mlListe{ margin:10px 0 16px; padding:4px 16px; background:#fff; border:1.5px solid var(--ny-streg); border-radius:18px; }
+.mlRække{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 0; border-top:1px solid #EFE9DB; }
+.mlRække:first-child{ border-top:none; }
+.mlRække.venter{ margin:6px -10px; padding:12px 10px; border-top:none; border-radius:14px; background:#FFF1C9; }
+.mlRække .kpMeta{ color:#4A4A4A; }
+.mlRækkePic{ flex:none; width:80px; height:60px; overflow:hidden; border-radius:12px; }
+.mlRækkeTekst{ flex:1 1 170px; min-width:0; }
+.mlNavn{ font-size:18px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
+.mlRække .bsKnap{ flex:0 0 auto; min-height:48px; }
+.bsKnap.mlGul{ background:var(--ny-gul); border-color:var(--ny-gul); color:var(--ny-sort); }
+.mlFik{ font-weight:800; }
+.mlObs{ margin:12px 0; padding:12px 14px; border-radius:14px; background:#FFF1C9; color:var(--ny-sort); font-size:15px; font-weight:600; line-height:1.4; }
+.mlScene{ overflow:hidden; border-radius:18px; max-width:560px; }
+.mlScene svg{ display:block; width:100%; height:auto; aspect-ratio:400 / 180; }
+.kostDialogBoks.mlDialogBoks{ max-width:640px; padding:20px; background:#FBF7EF; color:var(--ny-sort); }
+.mlLabel{ margin:20px 0 8px; font-size:17px; font-weight:800; }
+.mlNavnRække{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.mlNavnRække .kpPunktBillede{ flex:none; width:120px; height:94px; }
+.mlNavnRække input{ flex:1 1 0; min-width:0; min-height:54px; margin:0; font-size:18px; }
+.mlTaeller{ display:flex; align-items:center; gap:8px; }
+.mlTaeller button{ width:52px; height:52px; padding:0; border-radius:14px; background:#fff; border:1.5px solid var(--ny-sort); color:var(--ny-sort); font-size:26px; font-weight:700; }
+.mlTaeller b{ min-width:56px; text-align:center; font-size:26px; }
+.mlTaeller input{ width:110px; min-height:52px; margin:0; text-align:center; font-size:22px; font-weight:800; }
+.mlEfter{ margin:10px 0 0; }
+.mlTre{ display:grid; gap:8px; }
+.mlTre button{ width:100%; padding:12px 16px; border-radius:14px; background:#fff; border:1.5px solid var(--ny-streg); color:var(--ny-sort); text-align:left; font-size:15px; line-height:1.4; }
+.mlTre b{ display:block; font-size:17px; }
+.mlTre span{ display:block; }
+.mlTre .valgt{ background:var(--ny-sort); border-color:var(--ny-sort); color:#fff; }
+.mlFod{ display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+.mlFod .bsKnap{ flex:0 1 auto; min-height:54px; padding:0 20px; }
+.mlFod .bsKnap.ja{ flex:1 1 200px; font-size:18px; }
+@media (max-width:480px){ .mlNavnRække .kpPunktBillede{ width:92px; height:80px; } .mlNavnRække input{ font-size:16px; } }

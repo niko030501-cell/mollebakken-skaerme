@@ -26,7 +26,9 @@ let kost = {
   henter: false,
   gemmer: false,
   dialog: null,        // måltidsdialog
-  kopiAaben: false
+  kopiAaben: false,
+  visning: null,       // 'uge' | 'dag'
+  dag: null            // valgt ugedag (0 = mandag) i visningen Én dag
 };
 
 // ---------- Små hjælpere ----------
@@ -59,7 +61,6 @@ function kostLilleStart(t){
 }
 
 const KOST_DAGE_KORT = { Mandag: 'Man', Tirsdag: 'Tir', Onsdag: 'Ons', Torsdag: 'Tor', Fredag: 'Fre', Lørdag: 'Lør', Søndag: 'Søn' };
-const KOST_DAGE_BOGSTAV = { Mandag: 'M', Tirsdag: 'T', Onsdag: 'O', Torsdag: 'T', Fredag: 'F', Lørdag: 'L', Søndag: 'S' };
 
 // "Alle dage", "Fredag", "Man, ons, fre" eller en dato
 function kostHvornaarTekst(r){
@@ -135,7 +136,8 @@ function kostMaaltid(id){
 
 function kostAlleStier(){
   const s = {};
-  if(!kost.data) return [];
+  mpAlleStier().forEach(function(x){ s[x] = true; });   // mål og præmier (maal.js)
+  if(!kost.data) return Object.keys(s);
   kost.data.maaltider.forEach(function(m){ if(m.billede_sti) s[m.billede_sti] = true; });
   kost.data.regler.forEach(function(r){
     if(r.maaltid && r.maaltid.billede_sti) s[r.maaltid.billede_sti] = true;
@@ -302,6 +304,61 @@ async function kostHent(){
   else baSendTilSkaerm();
 }
 
+// ---------- Billeder på måltider ----------
+
+// Eget billede, tegning (shared/tegninger.js) eller ikon, der fylder rammen ud
+function kostPic(ikon, sti, preview, ikon2, klasse){
+  const boks = trEl('span', 'kpPic' + (klasse ? ' ' + klasse : ''));
+  const kilde = preview || (sti ? kost.urls[sti] : null);
+  if(kilde){
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = kilde;
+    boks.appendChild(img);
+  } else {
+    boks.appendChild(tegning(ikon) || kostIkon(kostIkonFind(ikon) ? ikon : (ikon2 || 'aftensmad'), 40, 1.6));
+  }
+  return boks;
+}
+
+// Vælger med tegninger og "Eget billede". Bruges også af mål og præmier (maal.js).
+function kostTegningVaelger(liste, valgt, ved, nytBillede){
+  const gitter = trEl('div', 'kpGalleri');
+  liste.forEach(function(navn){
+    const k = trEl('button', 'kpGalValg' + (navn === valgt ? ' valgt' : ''));
+    k.type = 'button';
+    k.setAttribute('aria-pressed', navn === valgt ? 'true' : 'false');
+    k.appendChild(kostPic(navn));
+    k.appendChild(trEl('span', 'kpGalNavn', TEGNINGER[navn][0]));
+    k.addEventListener('click', function(){ ved(navn); });
+    gitter.appendChild(k);
+  });
+  const eget = kostUploadKnap('Eget billede', nytBillede);
+  eget.classList.add('kpGalEget');
+  gitter.appendChild(eget);
+  return gitter;
+}
+
+function kostVisning(){
+  if(!kost.visning) kost.visning = window.innerWidth >= 760 ? 'uge' : 'dag';
+  return kost.visning;
+}
+
+function kostIdagNr(){ return (new Date().getDay() + 6) % 7; }
+
+function kostSpistIdag(r){
+  return kost.data.afkrydsning.some(function(a){ return a.borger_id === r.borger_id && a.regel_id === r.id; });
+}
+
+function kostSpistMaerke(){
+  const m = trEl('span', 'kpSpist');
+  m.setAttribute('role', 'img');
+  m.setAttribute('aria-label', 'Spist i dag');
+  m.title = 'Spist i dag';
+  m.appendChild(moelleIkon('check', { stoerrelse: 20 }));
+  return m;
+}
+
 // ---------- Listen ----------
 
 function kostTegn(rod){
@@ -316,61 +373,168 @@ function kostTegn(rod){
     return;
   }
   kost.borger = trFilterBeboer;   // beboeren vælges øverst på siden (beboerapp.js)
-
-  const intro = trEl('div', 'kort');
-  intro.appendChild(trEl('p', 'trMeta', 'Planen vises kun på beboerens egen telefon, aldrig på en fælles skærm.'));
-  rod.appendChild(intro);
-
   const navn = kostBorgerNavn(kost.borger);
   const regler = kostSorterRegler(kost.data.regler.filter(function(r){ return r.borger_id === kost.borger; }));
 
-  if(regler.length === 0){
-    const tom = trEl('div', 'kort');
-    tom.appendChild(trEl('p', 'trMeta', navn + ' har ingen regler endnu. Tryk "Tilføj regel" for at lave den første.'));
-    rod.appendChild(tom);
+  const hoved = trEl('div', 'kpHoved');
+  hoved.appendChild(trEl('h3', 'kpTitel', navn + 's kostplan'));
+  const skift = trEl('div', 'kpSkift');
+  skift.setAttribute('role', 'group');
+  skift.setAttribute('aria-label', 'Visning');
+  [['uge', 'Hele ugen'], ['dag', 'Én dag']].forEach(function(v){
+    const til = kostVisning() === v[0];
+    const k = trEl('button', 'kpSkiftKnap' + (til ? ' valgt' : ''), v[1]);
+    k.type = 'button';
+    k.setAttribute('aria-pressed', til ? 'true' : 'false');
+    k.addEventListener('click', function(){ kost.visning = v[0]; trTegn(); });
+    skift.appendChild(k);
+  });
+  hoved.appendChild(skift);
+  rod.appendChild(hoved);
+  rod.appendChild(trEl('p', 'kpUnder', 'Tryk på et billede for at rette. Tryk på + for at lægge noget på en tom dag.'));
+
+  const ugentlige = regler.filter(function(r){ return r.hvornaar_type !== 'dato'; });
+  if(kostVisning() === 'uge') rod.appendChild(kostUge(ugentlige));
+  else kostDag(rod, ugentlige);
+
+  const datoer = regler.filter(function(r){ return r.hvornaar_type === 'dato' && r.dato >= kostDatoIdag(); });
+  if(datoer.length > 0){
+    rod.appendChild(trEl('h3', 'kpTitel kpAfsnit', 'Bestemte datoer'));
+    const g = trEl('div', 'kpKort');
+    datoer.forEach(function(r){ g.appendChild(kostKort(r, kostHvornaarTekst(r), false)); });
+    rod.appendChild(g);
   }
-  regler.forEach(function(r){ rod.appendChild(kostReglKort(r)); });
+
+  rod.appendChild(kostStatus(navn, regler));
 
   const knapper = trEl('div', 'trKnapRække');
-  knapper.appendChild(trKnap('Tilføj regel', 'knapGuld kostStorKnap', kostNyRegel));
-  knapper.appendChild(trKnap(kost.kopiAaben ? 'Luk kopiering' : 'Kopiér regel fra en anden borger', 'sekundaer kostStorKnap', function(){
+  knapper.appendChild(trKnap(kost.kopiAaben ? 'Luk kopiering' : 'Kopiér måltid fra en anden beboer', 'sekundaer kostStorKnap', function(){
     kost.kopiAaben = !kost.kopiAaben;
     trTegn();
   }));
   rod.appendChild(knapper);
-
   if(kost.kopiAaben) rod.appendChild(kostKopiPanel(navn));
-
-  rod.appendChild(kostStatus(navn, regler));
   rod.appendChild(kostMaaltidTyper());
 }
 
-function kostReglKort(r){
-  const kort = trEl('div', 'kort kostRegel');
-  const hoved = trEl('div', 'kostRegelHoved');
-  hoved.appendChild(kostSymbol(r.maaltid.ikon, r.maaltid.billede_sti, null, 26));
-  const tekst = trEl('div', 'kostRegelTekst');
-  tekst.appendChild(trEl('h3', 'kostRegelTitel', r.maaltid.navn));
-  tekst.appendChild(trEl('div', 'kostRegelDage', kostHvornaarTekst(r)));
-  hoved.appendChild(tekst);
-  const ret = trEl('button', 'kostIkonKnap');
-  ret.type = 'button';
-  ret.setAttribute('aria-label', 'Rediger regel: ' + kostTitel(r));
-  ret.appendChild(moelleIkon('rediger', { stoerrelse: 22 }));
-  ret.addEventListener('click', function(){ kostRedigerRegel(r); });
-  hoved.appendChild(ret);
-  kort.appendChild(hoved);
+// Hele ugen: én række pr. måltid. Samme mad flere dage i træk bliver ét bredt billede.
+// Er der to ting til samme måltid samme dag, får de hver sin linje.
+function kostUge(regler){
+  const ramme = trEl('div', 'kpUgeRamme');
+  ramme.tabIndex = 0;
+  ramme.setAttribute('role', 'group');
+  ramme.setAttribute('aria-label', 'Ugens kostplan');
+  const uge = trEl('div', 'kpUge');
+  const idag = kostIdagNr();
+  UGEDAGE.forEach(function(d, i){ uge.appendChild(trEl('div', 'kpDag' + (i === idag ? ' nu' : ''), i === idag ? 'I dag' : KOST_DAGE_KORT[d])); });
 
-  const ul = trEl('ul', 'kostPunktListe');
-  if(r.punkter.length === 0) ul.appendChild(trEl('li', 'trMeta', 'Ingen punkter'));
+  const faste = ['morgenmad', 'frokost', 'mellemmåltid', 'aftensmad'];
+  kost.data.maaltider.slice().sort(function(a, b){ return (a.sortering || 0) - (b.sortering || 0); }).forEach(function(m){
+    const mine = regler.filter(function(r){ return r.maaltid_id === m.id; });
+    if(mine.length === 0 && faste.indexOf(m.navn.toLowerCase()) < 0) return;
+    uge.appendChild(trEl('h4', 'kpMaaltid', m.navn));
+    const linjer = [[]];   // linjer[n][dag] = regel
+    mine.forEach(function(r){
+      const dage = UGEDAGE.map(function(d, i){ return i; }).filter(function(i){ return (r.ugedage || []).indexOf(UGEDAGE[i]) >= 0; });
+      let n = 0;
+      while(dage.some(function(i){ return linjer[n] && linjer[n][i]; })) n++;
+      if(!linjer[n]) linjer[n] = [];
+      dage.forEach(function(i){ linjer[n][i] = r; });
+    });
+    linjer.forEach(function(linje, n){
+      for(let i = 0; i < 7;){
+        const r = linje[i];
+        let bredde = 1;
+        if(r) while(i + bredde < 7 && linje[i + bredde] === r) bredde++;
+        const felt = r ? kostUgeFelt(r, bredde, i <= idag && i + bredde > idag) : (n === 0 ? kostPlusFelt(m, i) : trEl('span'));
+        felt.style.gridColumn = 'span ' + bredde;
+        uge.appendChild(felt);
+        i += bredde;
+      }
+    });
+  });
+  ramme.appendChild(uge);
+  return ramme;
+}
+
+function kostUgeFelt(r, bredde, medIdag){
+  const b = tegningForMaaltid(r);
+  const k = trEl('button', 'kpFelt' + (bredde > 2 ? ' bred' : ''));
+  k.type = 'button';
+  k.setAttribute('aria-label', 'Ret ' + r.maaltid.navn + ', ' + kostHvornaarTekst(r) + ': ' + r.punkter.map(function(p){ return p.navn; }).join(', '));
+  k.appendChild(kostPic(b.ikon, b.sti, null, r.maaltid.ikon));
+  const t = trEl('span', 'kpFeltTekst', b.navn);
+  const rest = r.punkter.filter(function(p){ return p.navn !== b.navn; }).map(function(p){ return kostLilleStart(p.navn); }).join(', ');
+  if(rest) t.appendChild(trEl('small', null, rest));
+  k.appendChild(t);
+  if(medIdag && kostSpistIdag(r)) k.appendChild(kostSpistMaerke());
+  k.addEventListener('click', function(){ kostRedigerRegel(r); });
+  return k;
+}
+
+function kostPlusFelt(m, dag){
+  const k = trEl('button', 'kpPlus', '+');
+  k.type = 'button';
+  k.setAttribute('aria-label', 'Tilføj ' + m.navn.toLowerCase() + ' ' + UGEDAGE[dag].toLowerCase());
+  k.addEventListener('click', function(){ kostNyRegel(m.id, UGEDAGE[dag]); });
+  return k;
+}
+
+// Dage som knapper. Fælles for kostplan og mål.
+function kostDagValg(erValgt, ved){
+  const rk = trEl('div', 'kpDagValg');
+  UGEDAGE.forEach(function(d, i){
+    const k = trEl('button', 'kpDagKnap' + (erValgt(d, i) ? ' valgt' : ''), KOST_DAGE_KORT[d]);
+    k.type = 'button';
+    k.setAttribute('aria-label', d);
+    k.setAttribute('aria-pressed', erValgt(d, i) ? 'true' : 'false');
+    k.addEventListener('click', function(){ ved(d, i, k); });
+    rk.appendChild(k);
+  });
+  return rk;
+}
+
+function kostDag(rod, regler){
+  if(kost.dag == null) kost.dag = kostIdagNr();
+  rod.appendChild(kostDagValg(function(d, i){ return i === kost.dag; }, function(d, i){ kost.dag = i; trTegn(); }));
+  const dag = UGEDAGE[kost.dag];
+  const liste = regler.filter(function(r){ return (r.ugedage || []).indexOf(dag) >= 0; })
+    .sort(function(a, b){ return (a.maaltid.sortering || 0) - (b.maaltid.sortering || 0); });
+  const g = trEl('div', 'kpKort');
+  liste.forEach(function(r){ g.appendChild(kostKort(r, kostHvornaarTekst(r), kost.dag === kostIdagNr() && kostSpistIdag(r))); });
+  const ny = trEl('button', 'kpNyt');
+  ny.type = 'button';
+  ny.appendChild(trEl('b', null, '+'));
+  ny.appendChild(trEl('span', null, 'Tilføj måltid ' + dag.toLowerCase()));
+  ny.addEventListener('click', function(){ kostNyRegel(null, dag); });
+  g.appendChild(ny);
+  rod.appendChild(g);
+}
+
+function kostKort(r, naar, spist){
+  const b = tegningForMaaltid(r);
+  const kort = trEl('article', 'kpStort');
+  const top = trEl('div', 'kpStortTop');
+  top.appendChild(kostPic(b.ikon, b.sti, null, r.maaltid.ikon));
+  if(spist) top.appendChild(kostSpistMaerke());
+  kort.appendChild(top);
+  const ind = trEl('div', 'kpStortInd');
+  ind.appendChild(trEl('p', 'kpMeta', r.maaltid.navn));
+  ind.appendChild(trEl('h4', 'kpStortNavn', b.navn));
+  const ul = trEl('ul', 'kpListe');
   r.punkter.forEach(function(p){
-    const li = trEl('li', 'kostPunkt');
-    if(p.ikon || p.billede_sti) li.appendChild(kostSymbol(p.ikon, p.billede_sti, null, 20));
-    li.appendChild(trEl('span', 'kostPunktNavn', p.navn));
-    if(p.maengde) li.appendChild(trEl('span', 'kostPunktMaengde', p.maengde));
+    const li = trEl('li', null, p.navn);
+    if(p.maengde) li.appendChild(trEl('span', null, p.maengde));
     ul.appendChild(li);
   });
-  kort.appendChild(ul);
+  ind.appendChild(ul);
+  const ned = trEl('div', 'kpNed');
+  ned.appendChild(trEl('span', 'kpMeta', naar));
+  const ret = beskedKnap('Ret', null, 'kpRet', function(){ kostRedigerRegel(r); });
+  ret.setAttribute('aria-label', 'Ret ' + kostTitel(r));
+  ned.appendChild(ret);
+  ind.appendChild(ned);
+  kort.appendChild(ind);
   return kort;
 }
 
@@ -406,7 +570,7 @@ function kostStatus(navn, regler){
 function kostKopiPanel(tilNavn){
   const kort = trEl('div', 'kort');
   kort.appendChild(trEl('h3', null, 'Kopiér til ' + tilNavn));
-  kort.appendChild(trEl('p', 'trMeta', 'Vælg en regel. Kopien åbnes, så du kan rette mængden, før du gemmer.'));
+  kort.appendChild(trEl('p', 'trMeta', 'Vælg et måltid. Kopien åbnes, så du kan rette den.'));
   let fandt = false;
   beboereListe.forEach(function(b){
     if(b.id === kost.borger) return;
@@ -426,7 +590,7 @@ function kostKopiPanel(tilNavn){
       kort.appendChild(rk);
     });
   });
-  if(!fandt) kort.appendChild(trEl('p', 'trMeta', 'De andre borgere har ingen regler at kopiere.'));
+  if(!fandt) kort.appendChild(trEl('p', 'trMeta', 'De andre beboere har ingen måltider at kopiere.'));
   return kort;
 }
 
@@ -440,7 +604,7 @@ async function kostKopier(r){
   await kostHent();
   const ny = kost.data ? kost.data.regler.find(function(x){ return x.id === res.data; }) : null;
   kost.kopiAaben = false;
-  if(ny){ kostRedigerRegel(ny); visToast('Reglen er kopieret. Ret mængden og tryk Gem regel.', 3500); }
+  if(ny){ kostRedigerRegel(ny); visToast('Måltidet er kopieret. Ret det, hvis noget skal være anderledes.', 3500); }
   else trTegn();
 }
 
@@ -449,7 +613,7 @@ async function kostKopier(r){
 function kostMaaltidTyper(){
   const kort = trEl('div', 'kort');
   kort.appendChild(trEl('h3', null, 'Måltidstyper'));
-  kort.appendChild(trEl('p', 'trMeta', 'Listen over måltider er jeres egen. Rettelser af ikon eller billede gælder alle regler med den måltidstype.'));
+  kort.appendChild(trEl('p', 'trMeta', 'Listen over måltider er jeres egen. Rettelser af ikon eller billede gælder alle beboere.'));
   kost.data.maaltider.forEach(function(m){
     const rk = trEl('div', 'kostKopiRække');
     const tekst = trEl('div', 'kostRegelHoved');
@@ -611,9 +775,9 @@ async function kostGemDialog(){
 async function kostSletDialog(){
   const d = kost.dialog;
   if(!d || !d.id) return;
-  if(!window.confirm('Slette måltidstypen "' + d.navn + '"? Det kan kun lade sig gøre, hvis ingen regel bruger den.')) return;
+  if(!window.confirm('Slette måltidstypen "' + d.navn + '"? Det kan kun lade sig gøre, hvis ingen måltider bruger den.')) return;
   const res = await trKald('personale_kost_slet_maaltid', { p_id: d.id });
-  if(res.fejl){ d.fejl = res.fejl.indexOf('bruges') >= 0 ? 'Måltidstypen bruges af en regel og kan ikke slettes.' : res.fejl; kostTegnDialog(); return; }
+  if(res.fejl){ d.fejl = res.fejl.indexOf('bruges') >= 0 ? 'Måltidstypen bruges på en kostplan og kan ikke slettes.' : res.fejl; kostTegnDialog(); return; }
   if(d.origSti) kostRydFiler([d.origSti]);
   kostLukDialog();
   await kostHent();
@@ -636,16 +800,18 @@ function kostKladdeFraMaaltid(k, m){
   k.maaltAlle = false;
 }
 
-function kostNyRegel(){
+// maaltidId og dag er valgt på forhånd, når der trykkes på et +
+function kostNyRegel(maaltidId, dag){
   if(!kost.data || !kost.borger) return;
   const k = {
     id: null, borger_id: kost.borger,
-    modus: 'dage', dage: [], dato: '',
+    modus: 'dage', dage: dag ? [dag] : [], dato: '',
     visSkift: false,
     punkter: [kostNyKladdePunkt()],
     origStier: [], fejl: '', fokus: null
   };
-  kostKladdeFraMaaltid(k, null);
+  kostKladdeFraMaaltid(k, maaltidId ? kostMaaltid(maaltidId) : null);
+  if(maaltidId) k.fokus = 0;
   kost.kladde = k;
   trMode = 'regelForm';
   trTegn();
@@ -661,6 +827,7 @@ function kostRedigerRegel(r){
     punkter: r.punkter.map(function(p){
       return { navn: p.navn, maengde: p.maengde || '', ikon: p.ikon, sti: p.billede_sti, blob: null, preview: null, aaben: false, visAlle: false };
     }),
+    origDage: (r.ugedage || []).slice(), origMaaltid: r.maaltid_id,
     origStier: r.punkter.map(function(p){ return p.billede_sti; }).filter(Boolean),
     fejl: '', fokus: null
   };
@@ -704,7 +871,7 @@ function kostTegnForm(rod){
   if(!k || !kost.data){ trMode = 'kostplan'; kostTegn(rod); return; }
 
   const kort = trEl('div', 'kort kostForm');
-  kort.appendChild(trEl('h3', 'kostFormTitel', k.id ? 'Rediger regel' : 'Ny regel'));
+  kort.appendChild(trEl('h3', 'kostFormTitel', k.id ? 'Ret måltid' : 'Nyt måltid'));
   kort.appendChild(trEl('p', 'trMeta', 'Til: ' + kostBorgerNavn(k.borger_id)));
 
   // ---- Trin 1: måltid ----
@@ -745,33 +912,28 @@ function kostTegnForm(rod){
           k.maaltBlob = null; k.maaltPreview = null; k.maaltSti = null; k.maaltFane = 'ikon'; trTegn();
         }
       }));
-      kort.appendChild(trEl('div', 'trHjaelp', 'Ikon og billede gælder alle regler med dette måltid.'));
+      kort.appendChild(trEl('div', 'trHjaelp', 'Ikon og billede gælder dette måltid hos alle beboere.'));
     }
   }
 
   // ---- Trin 2: dage ----
   kort.appendChild(kostTrinHoved(2, 'Hvilke dage?'));
   if(k.modus === 'dage'){
-    const række = trEl('div', 'kostDagRække');
-    UGEDAGE.forEach(function(dag){
-      const til = k.dage.indexOf(dag) >= 0;
-      const b = trEl('button', 'kostDagKnap' + (til ? ' til' : ''), KOST_DAGE_BOGSTAV[dag]);
-      b.type = 'button';
-      b.setAttribute('aria-label', dag);
-      b.setAttribute('aria-pressed', til ? 'true' : 'false');
-      b.addEventListener('click', function(){
-        const i = k.dage.indexOf(dag);
-        if(i >= 0) k.dage.splice(i, 1); else k.dage.push(dag);
-        b.classList.toggle('til', i < 0);
-        b.setAttribute('aria-pressed', i < 0 ? 'true' : 'false');
-      });
-      række.appendChild(b);
-    });
-    kort.appendChild(række);
+    kort.appendChild(kostDagValg(function(d){ return k.dage.indexOf(d) >= 0; }, function(d, nr, b){
+      const i = k.dage.indexOf(d);
+      if(i >= 0) k.dage.splice(i, 1); else k.dage.push(d);
+      b.classList.toggle('valgt', i < 0);
+      b.setAttribute('aria-pressed', i < 0 ? 'true' : 'false');
+      kostTegnOverlap(document.getElementById('kostOverlap'), k);
+    }));
+    const overlap = trEl('div');
+    overlap.id = 'kostOverlap';
+    kostTegnOverlap(overlap, k);
     const links = trEl('div', 'kostLinkRække');
     links.appendChild(kostLink('Alle dage', function(){ k.dage = UGEDAGE.slice(); trTegn(); }));
     links.appendChild(kostLink('Bestemt dato', function(){ k.modus = 'dato'; trTegn(); }));
     kort.appendChild(links);
+    kort.appendChild(overlap);
   } else {
     const dInput = document.createElement('input');
     dInput.type = 'date';
@@ -784,7 +946,7 @@ function kostTegnForm(rod){
   }
 
   // ---- Trin 3: hvad og hvor meget ----
-  kort.appendChild(kostTrinHoved(3, 'Hvad og hvor meget?'));
+  kort.appendChild(kostTrinHoved(3, 'Hvad er der på tallerkenen?'));
   k.punkter.forEach(function(p, i){ kort.appendChild(kostPunktRække(k, p, i)); });
   kort.appendChild(kostLink('Tilføj mere', function(){
     k.punkter.push(kostNyKladdePunkt());
@@ -794,12 +956,12 @@ function kostTegnForm(rod){
 
   if(k.fejl) kort.appendChild(trEl('div', 'trFejl', k.fejl));
 
-  const gem = trKnap(kost.gemmer ? 'Gemmer …' : 'Gem regel', 'knapGuld kostGemStor', kostGemRegel);
+  const gem = trKnap(kost.gemmer ? 'Gemmer …' : 'Vis hos ' + kostBorgerNavn(k.borger_id), 'knapGuld kostGemStor', kostGemRegel);
   gem.disabled = kost.gemmer;
   kort.appendChild(gem);
   const under = trEl('div', 'kostLinkRække kostMidt');
   under.appendChild(kostLink('Annuller', kostLukForm));
-  if(k.id) under.appendChild(kostLink('Slet regel', kostSletRegel));
+  if(k.id) under.appendChild(kostLink('Slet måltid', kostSletRegel));
   kort.appendChild(under);
   rod.appendChild(kort);
 
@@ -813,6 +975,53 @@ function kostTegnForm(rod){
   }
 }
 
+// Ligger der allerede noget andet til samme måltid på de valgte dage?
+// Dage, hvor begge dele stod i forvejen, spørges der ikke om.
+function kostOverlap(k){
+  if(k.modus !== 'dage' || !k.maaltid_id) return [];
+  return kost.data.regler.map(function(r){
+    if(r.id === k.id || r.borger_id !== k.borger_id || r.maaltid_id !== k.maaltid_id || r.hvornaar_type === 'dato') return null;
+    const dage = (r.ugedage || []).filter(function(d){
+      return k.dage.indexOf(d) >= 0 && !(k.origMaaltid === k.maaltid_id && k.origDage.indexOf(d) >= 0);
+    });
+    return dage.length > 0 ? { regel: r, dage: dage } : null;
+  }).filter(Boolean);
+}
+
+function kostTegnOverlap(boks, k){
+  if(!boks) return;
+  boks.textContent = '';
+  const l = kostOverlap(k);
+  if(l.length === 0) return;
+  const label = trEl('label', 'kpOverlap');
+  const felt = document.createElement('input');
+  felt.type = 'checkbox';
+  felt.checked = k.skift !== false;
+  felt.addEventListener('change', function(){ k.skift = felt.checked; });
+  label.appendChild(felt);
+  label.appendChild(trEl('span', null, 'Skift ' + l.map(function(o){
+    return tegningForMaaltid(o.regel).navn + ' (' + kostHvornaarTekst({ ugedage: o.dage }).toLowerCase() + ')';
+  }).join(' og ') + ' ud. Uden flueben kommer begge dele til at stå på planen.'));
+  boks.appendChild(label);
+}
+
+// Tager dagene væk fra det, der stod der før. Er der ingen dage tilbage, slettes det.
+async function kostSkiftUd(liste, navn){
+  for(const o of liste){
+    const r = o.regel;
+    const rest = r.ugedage.filter(function(d){ return o.dage.indexOf(d) < 0; });
+    const res = rest.length === 0
+      ? await trKald('personale_kost_slet_regel', { p_regel_id: r.id, p_lokal_dato: kostDatoIdag() })
+      : await trKald('personale_kost_gem_regel', {
+          p_regel_id: r.id, p_borger_id: r.borger_id, p_maaltid_id: r.maaltid_id, p_ugedage: rest, p_dato: null,
+          p_punkter: r.punkter.map(function(p){ return { navn: p.navn, maengde: p.maengde || null, ikon: p.ikon, billede_sti: p.billede_sti }; }),
+          p_navn: navn, p_lokal_dato: kostDatoIdag()
+        });
+    if(res.fejl) return false;
+  }
+  return true;
+}
+
 function kostVaelgMaaltid(id){
   const k = kost.kladde;
   const m = kostMaaltid(id);
@@ -823,19 +1032,32 @@ function kostVaelgMaaltid(id){
 }
 
 function kostPunktRække(k, p, i){
-  const boks = trEl('div', 'kostPunktForm');
-  const række = trEl('div', 'kostPunktFelter');
+  const boks = trEl('div', 'kpPunkt');
+  // Er der ikke valgt et billede, følger tegningen det, der bliver skrevet
+  const billede = trEl('button', 'kpPunktBillede');
+  billede.type = 'button';
+  billede.setAttribute('aria-expanded', p.aaben ? 'true' : 'false');
+  billede.setAttribute('aria-label', 'Vælg billede (punkt ' + (i + 1) + ')');
+  const tegnBillede = function(){
+    billede.textContent = '';
+    const ikon = p.ikon || tegningGaet(p.navn);
+    if(ikon || p.sti || p.preview) billede.appendChild(kostPic(ikon, p.sti, p.preview));
+    billede.appendChild(trEl('span', 'kpPunktSkift', ikon || p.sti || p.preview ? 'Skift' : 'Billede'));
+  };
+  tegnBillede();
+  billede.addEventListener('click', function(){ p.aaben = !p.aaben; trTegn(); });
+  boks.appendChild(billede);
 
+  const felter = trEl('div', 'kpPunktFelter');
   const nav = document.createElement('input');
   nav.type = 'text';
   nav.id = 'kostPunktNavn' + i;
   nav.maxLength = 60;
   nav.value = p.navn;
-  nav.placeholder = 'Hvad, fx Havregryn';
+  nav.placeholder = 'Hvad, fx Havregrød';
   nav.setAttribute('aria-label', 'Hvad (punkt ' + (i + 1) + ')');
-  nav.addEventListener('input', function(){ p.navn = nav.value; });
-  række.appendChild(nav);
-
+  nav.addEventListener('input', function(){ p.navn = nav.value; tegnBillede(); });
+  felter.appendChild(nav);
   const maengde = document.createElement('input');
   maengde.type = 'text';
   maengde.maxLength = 40;
@@ -843,8 +1065,8 @@ function kostPunktRække(k, p, i){
   maengde.placeholder = 'Hvor meget (valgfrit)';
   maengde.setAttribute('aria-label', 'Hvor meget (punkt ' + (i + 1) + ')');
   maengde.addEventListener('input', function(){ p.maengde = maengde.value; });
-  række.appendChild(maengde);
-  boks.appendChild(række);
+  felter.appendChild(maengde);
+  boks.appendChild(felter);
 
   const slet = trEl('button', 'kostIkonKnap');
   slet.type = 'button';
@@ -858,34 +1080,20 @@ function kostPunktRække(k, p, i){
   });
   boks.appendChild(slet);
 
-  // Skjult som standard: ikon eller billede til punktet
-  const harSymbol = !!(p.ikon || p.sti || p.preview);
-  const mere = trEl('button', 'kostLink kostPunktMere');
-  mere.type = 'button';
-  mere.setAttribute('aria-expanded', p.aaben ? 'true' : 'false');
-  if(harSymbol) mere.appendChild(kostSymbol(p.ikon, p.sti, p.preview, 20));
-  mere.appendChild(document.createTextNode(p.aaben ? 'Skjul ikon og billede' : (harSymbol ? 'Skift ikon eller billede' : 'Tilføj ikon eller billede')));
-  mere.addEventListener('click', function(){ p.aaben = !p.aaben; trTegn(); });
-  boks.appendChild(mere);
-
   if(p.aaben){
-    const panel = trEl('div', 'kostPunktPanel');
-    panel.appendChild(kostIkonVaelger(p.ikon, p.visAlle, function(n){
-      p.ikon = n; p.sti = null; p.blob = null;
-      if(p.preview){ try { URL.revokeObjectURL(p.preview); } catch(e){ /* ignorer */ } }
-      p.preview = null;
+    const panel = trEl('div', 'kpPunktPanel');
+    const ryd = function(){ if(p.preview){ try { URL.revokeObjectURL(p.preview); } catch(e){ /* ignorer */ } } p.preview = null; p.blob = null; p.sti = null; };
+    panel.appendChild(kostTegningVaelger(TEGN_MAD, p.sti || p.preview ? null : (p.ikon || tegningGaet(p.navn)), function(n){
+      ryd();
+      p.ikon = n;
+      if(!p.navn.trim()) p.navn = TEGNINGER[n][0];
+      p.aaben = false;
       trTegn();
-    }, function(){ p.visAlle = !p.visAlle; trTegn(); }));
-    const r = trEl('div', 'trKnapRække');
-    r.appendChild(kostUploadKnap('Upload eget billede', function(blob, preview){
-      if(p.preview){ try { URL.revokeObjectURL(p.preview); } catch(e){ /* ignorer */ } }
-      p.blob = blob; p.preview = preview; p.sti = null; p.ikon = null; trTegn();
+    }, function(blob, preview){
+      ryd();
+      p.ikon = null; p.blob = blob; p.preview = preview; p.aaben = false;
+      trTegn();
     }));
-    r.appendChild(trKnap('Ingen', 'sekundaer kostStorKnap', function(){
-      if(p.preview){ try { URL.revokeObjectURL(p.preview); } catch(e){ /* ignorer */ } }
-      p.ikon = null; p.sti = null; p.blob = null; p.preview = null; trTegn();
-    }));
-    panel.appendChild(r);
     panel.appendChild(trEl('div', 'trHjaelp', KOST_HJAELP_BILLEDE));
     boks.appendChild(panel);
   }
@@ -929,7 +1137,7 @@ async function kostGemRegel(){
       if(p.blob) sti = await kostUpload(p.blob);
       udPunkter.push({
         navn: p.navn.trim(), maengde: p.maengde.trim() || null,
-        ikon: sti ? null : p.ikon, billede_sti: sti
+        ikon: sti ? null : (p.ikon || tegningGaet(p.navn)), billede_sti: sti
       });
     }
     // 3. Selve reglen
@@ -940,15 +1148,19 @@ async function kostGemRegel(){
       p_punkter: udPunkter, p_navn: navn, p_lokal_dato: kostDatoIdag()
     });
     if(res.fejl) throw new Error(res.fejl);
+    const skift = k.skift !== false ? kostOverlap(k) : [];
+    const skiftet = await kostSkiftUd(skift, navn);
 
     const nye = udPunkter.map(function(p){ return p.billede_sti; }).filter(Boolean);
     const gamle = k.origStier.filter(function(s){ return nye.indexOf(s) < 0; });
     if(k.maaltOrigSti && k.maaltOrigSti !== maaltSti) gamle.push(k.maaltOrigSti);
+    skift.forEach(function(o){ o.regel.punkter.forEach(function(p){ if(p.billede_sti) gamle.push(p.billede_sti); }); });
     kost.gemmer = false;
     kost.borger = k.borger_id;
     kostLukForm();
     await kostHent();
-    visToast('Reglen er gemt');
+    if(skiftet) visToast('Nu kan ' + kostBorgerNavn(kost.borger) + ' se det');
+    else visToast('Måltidet er gemt, men det gamle står der stadig. Ret eller slet det selv.', 5000);
     if(gamle.length > 0) kostRydFiler(gamle);
   } catch(e){
     kost.gemmer = false;
@@ -959,12 +1171,13 @@ async function kostGemRegel(){
 async function kostSletRegel(){
   const k = kost.kladde;
   if(!k || !k.id) return;
-  if(!window.confirm('Slette reglen? Point og medaljer, borgeren allerede har fået, bliver stående.')) return;
+  const ja = await bekraeftDialog('Slet måltidet?', 'Det forsvinder fra planen på alle sine dage. Point og medaljer, ' + kostBorgerNavn(k.borger_id) + ' allerede har fået, bliver stående.', 'Ja, slet');
+  if(!ja || kost.kladde !== k) return;
   const res = await trKald('personale_kost_slet_regel', { p_regel_id: k.id, p_lokal_dato: kostDatoIdag() });
   if(res.fejl){ k.fejl = res.fejl; trTegn(); return; }
   const gamle = k.origStier.slice();
   kostLukForm();
   await kostHent();
-  visToast('Reglen er slettet');
+  visToast('Måltidet er slettet');
   if(gamle.length > 0) kostRydFiler(gamle);
 }

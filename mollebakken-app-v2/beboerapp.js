@@ -1,18 +1,21 @@
 // ==================================================================
 // BEBOERAPP — personalets side: vælg en beboer, ret appen, se skærmen imens
 // ==================================================================
-// Hører til fanen Beboerapp i index.html (tr*-funktionerne) og kostplan.js.
+// Hører til fanen Beboerapp i index.html (tr*-funktionerne), kostplan.js og maal.js.
 //
 // Forside og Min dag rettes i en KLADDE pr. beboer. Beboeren ser intet, før der trykkes
-// "Vis hos …". Træning, kostplan og kode gemmes hver for sig som hidtil.
+// "Vis hos …". Træning, kostplan, mål, præmier og kode gemmes hver for sig som hidtil.
 //
 // Skærmen ved siden af er den rigtige beboerapp i en iframe med ?proeve=1. Dér kan den
 // hverken logge ind eller gemme; den tegner kun det, der sendes herfra med postMessage.
 // Alt tekst sættes med textContent / DOM-metoder (ingen HTML-strenge med brugerinput).
 
 const BA_FANER = [
-  ['forside', 'Forside'], ['dag', 'Min dag'], ['programmer', 'Træning'], ['kostplan', 'Kostplan'], ['beboere', 'Kode']
+  ['forside', 'Forside'], ['dag', 'Min dag'], ['programmer', 'Træning'], ['kostplan', 'Kostplan'],
+  ['maal', 'Mål'], ['praemier', 'Præmier'], ['beboere', 'Kode']
 ];
+// Den side beboerens skærm viser, når personalet skifter fane
+const BA_VIS = { programmer: 'traening', kostplan: 'kostplan', maal: 'maal', praemier: 'belonninger' };
 const BA_TEMAER = {
   standard: 'Standard', zombie: 'Zombie', bowling: 'Bowling', gamer: 'Gamer', natur: 'Natur', dyr: 'Hunde & katte', legende: 'Legende'
 };
@@ -125,6 +128,7 @@ function baTegnTop(rod){
     k.setAttribute('aria-pressed', valgt ? 'true' : 'false');
     k.appendChild(fsBeboerCirkel(b.navn));
     k.appendChild(trEl('span', null, b.navn));
+    mpMaerke(k, b.beboer_id);
     if(baErÆndret(b.navn)) k.appendChild(trEl('span', 'baIkkeVist', 'Ikke vist'));
     k.addEventListener('click', function(){
       trFilterBeboer = b.beboer_id;
@@ -139,10 +143,12 @@ function baTegnTop(rod){
 
   const faner = trEl('div', 'baFaner');
   BA_FANER.forEach(function(f){
+    if(mp.mangler && (f[0] === 'maal' || f[0] === 'praemier')) return;
     const valgt = trMode === f[0];
     const k = trEl('button', 'baFane' + (valgt ? ' valgt' : ''), f[1]);
     k.type = 'button';
     k.setAttribute('aria-pressed', valgt ? 'true' : 'false');
+    if(f[0] === 'maal' && s) mpMaerke(k, s.beboer_id);
     k.addEventListener('click', function(){ trMode = f[0]; trFejlTekst = ''; trTegn(); });
     faner.appendChild(k);
   });
@@ -174,6 +180,7 @@ function baTegnForside(rod){
   const kort = trEl('div', 'kort synListe');
   kort.appendChild(trEl('h3', 'baTitel', 'Hvad kan ' + s.navn + ' se?'));
   BEBOERAPP_MODULER.forEach(function(m){
+    if(m.noegle === 'maal' && mp.mangler) return;
     const til = baSynlig(s.navn, m.noegle);
     const række = trEl('button', 'synRække');
     række.type = 'button';
@@ -422,7 +429,9 @@ function baSkaermData(s){
     programmer: trProgrammer.filter(function(p){ return p.beboer_id === s.beboer_id && p.aktiv; }),
     fra: BEBOERAPP_MODULER.map(function(m){ return m.noegle; }).filter(function(m){ return !baSynlig(s.navn, m); }),
     kostRegler: kost.data ? kost.data.regler.filter(function(r){ return r.borger_id === s.beboer_id; }) : [],
-    kostUrls: kost.urls
+    kostUrls: kost.urls,
+    maalData: mpSkaermData(s.beboer_id),
+    vis: BA_VIS[trMode] || 'hjem'
   };
 }
 

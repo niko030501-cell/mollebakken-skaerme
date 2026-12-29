@@ -6,7 +6,7 @@
 // Kalenderbilleder (Canva) har samme filnavn, når kalenderen rettes, så de
 // hentes netværk først og caches kun som offline-fallback.
 
-const CACHE_NAVN = 'beboer-v2-18';
+const CACHE_NAVN = 'beboer-v2-19';
 const BILLEDE_CACHE = 'beboer-v2-billeder';
 const BILLEDE_STI = '/storage/v1/object/public/ovelse-billeder/';
 const KALENDER_STI = '/storage/v1/object/public/aktivitet-billeder/plakater/';
@@ -21,7 +21,8 @@ const APP_SKAL = [
   './icon-512.png?v=2',
   './supabase-js.min.js',
   '../shared/tokens.css',
-  '../shared/kost-ikoner.js'
+  '../shared/kost-ikoner.js',
+  '../shared/tegninger.js'
 ];
 
 self.addEventListener('install', (event) => {
