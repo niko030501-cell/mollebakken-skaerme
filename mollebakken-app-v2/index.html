@@ -698,6 +698,24 @@
   .dpFlere[open] summary{ margin-bottom:10px; }
   #dpBeboerChips + .dpHjælp{ margin-top:0; }
 
+  /* ---- Hvem er du med: nu og næste / hele dagen ---- */
+  .smdVisning{ max-width:420px; margin:16px 0; }
+  .smdListe{ display:flex; flex-direction:column; gap:10px; margin-bottom:16px; }
+  .smdOverskrift{ margin:18px 0 10px; font-size:18px; font-weight:800; color:var(--ny-sort); }
+  .smdPunkt{
+    background:#fff; color:var(--ny-sort); border:1px solid var(--ny-streg); border-radius:16px; padding:14px 16px;
+    display:grid; grid-template-columns:64px minmax(0, 1fr) auto; gap:4px 12px; align-items:baseline;
+  }
+  .smdTid{ font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .smdTekst{ font-size:17px; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
+  .smdInstr{ margin-top:4px; font-size:15px; font-weight:400; line-height:1.45; color:var(--ny-graa); white-space:pre-line; }
+  .smdMaerke{ background:#fff; color:var(--ny-sort); font-size:11px; font-weight:800; letter-spacing:.06em; padding:3px 7px; border-radius:6px; white-space:nowrap; }
+  .smdPunkt.forbi{ background:#F4F2EE; }
+  .smdPunkt.forbi .smdTid, .smdPunkt.forbi .smdTekst{ color:var(--ny-graa); font-weight:600; }
+  .smdPunkt.nu{ background:var(--ny-sort); color:#fff; border-color:var(--ny-sort); }
+  .smdPunkt.nu .smdTekst{ font-size:20px; font-weight:800; }
+  .smdPunkt.nu .smdInstr{ color:#D6D6D6; }
+
   /* Slet dag / slet hele ugen: røde, og placeret nederst væk fra Gem */
   .dpSlet{ border-color:var(--ny-roed); margin-top:28px; }
   .dpSlet h4{ color:var(--ny-roed); }
@@ -1612,11 +1630,11 @@
         <p class="sidehovedSub">Se dagens plan for en beboer</p>
       </div>
     </header>
-    <div class="kort">
-      <div class="formRække">
-        <label>Vælg beboer</label>
-        <select id="sammenMedBeboer" onchange="visSammenMed()"></select>
-      </div>
+    <select id="sammenMedBeboer" hidden></select>
+    <div class="bfChips dpBeboerChips" id="smdBeboerChips" role="group" aria-label="Vælg beboer"></div>
+    <div class="akValg smdVisning" id="smdVisning" role="group" aria-label="Vælg visning">
+      <button type="button" class="akValgKnap" data-visning="nu" onclick="smdSkiftVisning('nu')">Nu og næste</button>
+      <button type="button" class="akValgKnap" data-visning="dag" onclick="smdSkiftVisning('dag')">Hele dagen</button>
     </div>
     <div id="sammenMedIndhold"></div>
   </div>
@@ -3870,21 +3888,25 @@ function dpIds(p){
   return Object.keys(p.rækker).map(d => p.rækker[d].id);
 }
 
-function tegnDpBeboerChips(){
-  const rod = document.getElementById('dpBeboerChips');
+// Navneknapper til valg af beboer (Dagsplan og Hvem er du med)
+function tegnBeboerChips(rodId, valgt, vælg){
+  const rod = document.getElementById(rodId);
   rod.textContent = '';
-  const valgt = dpBeboer();
   beboereListe.forEach(b => {
     const knap = fsLav('button', 'bfChip' + (b.navn === valgt ? ' valgt' : ''));
     knap.type = 'button';
     knap.setAttribute('aria-pressed', b.navn === valgt ? 'true' : 'false');
     knap.appendChild(fsBeboerCirkel(b.navn));
     knap.appendChild(fsLav('span', null, b.navn));
-    knap.addEventListener('click', () => {
-      document.getElementById('dagsplanBeboer').value = b.navn;
-      hentDagsplan();
-    });
+    knap.addEventListener('click', () => vælg(b.navn));
     rod.appendChild(knap);
+  });
+}
+
+function tegnDpBeboerChips(){
+  tegnBeboerChips('dpBeboerChips', dpBeboer(), navn => {
+    document.getElementById('dagsplanBeboer').value = navn;
+    hentDagsplan();
   });
 }
 
@@ -5377,41 +5399,92 @@ async function fjernAktivitetsBillede(id, sti, dag){
 // HVEM ER DU MED (afledt visning over ugeplaner, ingen ny tabel)
 // ==================================================================
 
+let smdVisning = 'nu';     // nu (nu + de næste tre) | dag (hele dagen)
+let smdRækker = null;      // dagens punkter for smdHentet, sorteret efter tid
+let smdHentet = null;      // 'beboer|ugedag' som smdRækker hører til
+
 async function visSammenMed(){
   if(!sb) return;
   const beboer = document.getElementById('sammenMedBeboer').value;
   if(!beboer) return;
 
-  const dagensDag = UGEDAGE[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
-  const nuMinutter = new Date().getHours() * 60 + new Date().getMinutes();
+  const dag = UGEDAGE[(new Date().getDay() + 6) % 7];
+  const nøgle = beboer + '|' + dag;
+  if(smdHentet !== nøgle){ smdHentet = nøgle; smdRækker = null; }
 
-  const { data, error } = await sb.from('ugeplaner').select('*').eq('beboer', beboer).eq('ugedag', dagensDag);
-  if(error){ console.error(error); return; }
+  tegnBeboerChips('smdBeboerChips', beboer, navn => {
+    document.getElementById('sammenMedBeboer').value = navn;
+    visSammenMed();
+  });
+  tegnSammenMed();
 
-  const sorteret = (data || [])
-    .map(r => ({ ...r, minutter: tidTilMinutter(r.tid) }))
-    .sort((a,b) => a.minutter - b.minutter);
-
-  let nuIndeks = -1;
-  sorteret.forEach((r,i) => { if(r.minutter <= nuMinutter) nuIndeks = i; });
-
-  const nu = nuIndeks >= 0 ? sorteret[nuIndeks] : null;
-  const kommende = sorteret.slice(nuIndeks + 1, nuIndeks + 4);
-
-  document.getElementById('sammenMedIndhold').innerHTML = `
-    <div class="kort" style="border-left:6px solid var(--guld);">
-      <div style="font-size:12px;color:var(--tekst-svag);">LIGE NU</div>
-      <div style="font-size:16px;font-weight:600;">${nu ? escapeHtml(nu.tid) + ' — ' + escapeHtml(nu.aktivitet) + (nu.instruktion ? '<span class="instrMaerke" data-ikon="journal" data-storrelse="18"></span>' : '') : 'Ingen aktivitet fundet'}</div>
-      ${nu && nu.instruktion ? `<div class="instrForhaand instrFuld">${escapeHtml(nu.instruktion)}</div>` : ''}
-    </div>
-    <div class="kort">
-      <div style="font-size:12px;color:var(--tekst-svag);margin-bottom:6px;">KOMMENDE</div>
-      ${kommende.length === 0 ? '<div style="font-size:13px;">Intet planlagt resten af dagen</div>' :
-        kommende.map(r => `<div class="dagsplanRække"><span><strong>${escapeHtml(r.tid)}</strong> ${escapeHtml(r.aktivitet)}${r.instruktion ? '<span class="instrMaerke" data-ikon="journal" data-storrelse="18"></span>' : ''}${r.instruktion ? `<div class="instrForhaand instrFuld">${escapeHtml(r.instruktion)}</div>` : ''}</span></div>`).join('')}
-    </div>
-  `;
-  indsætIkoner(document.getElementById('sammenMedIndhold'));
+  const { data, error } = await sb.from('ugeplaner').select('*').eq('beboer', beboer).eq('ugedag', dag);
+  if(smdHentet !== nøgle) return;   // der er skiftet beboer imens
+  if(error){
+    console.error(error);
+    if(!smdRækker){
+      const rod = document.getElementById('sammenMedIndhold');
+      rod.textContent = '';
+      rod.appendChild(fsLav('div', 'fsFejl', 'Kunne ikke hente dagens plan. Prøv igen om lidt.'));
+    }
+    return;
+  }
+  smdRækker = (data || []).sort((a, b) => tidTilMinutter(a.tid) - tidTilMinutter(b.tid));
+  tegnSammenMed();
 }
+
+function smdSkiftVisning(visning){
+  smdVisning = visning;
+  tegnSammenMed();
+}
+
+function lavSmdPunkt(r, tilstand){
+  const punkt = fsLav('div', 'smdPunkt' + (tilstand ? ' ' + tilstand : ''));
+  punkt.appendChild(fsLav('div', 'smdTid', r.tid));
+  const tekst = fsLav('div', 'smdTekst', r.aktivitet);
+  if(r.instruktion) tekst.appendChild(fsLav('div', 'smdInstr', r.instruktion));
+  punkt.appendChild(tekst);
+  if(tilstand === 'nu') punkt.appendChild(fsLav('span', 'smdMaerke', 'LIGE NU'));
+  return punkt;
+}
+
+function tegnSammenMed(){
+  document.querySelectorAll('#smdVisning button').forEach(knap => {
+    const valgt = knap.dataset.visning === smdVisning;
+    knap.classList.toggle('valgt', valgt);
+    knap.setAttribute('aria-pressed', valgt ? 'true' : 'false');
+  });
+
+  const rod = document.getElementById('sammenMedIndhold');
+  rod.textContent = '';
+  if(!smdRækker){ rod.appendChild(fsLav('div', 'loading', 'Henter dagens plan...')); return; }
+  if(smdRækker.length === 0){ rod.appendChild(fsLav('div', 'fsIngen', 'Der er ikke planlagt noget i dag.')); return; }
+
+  const nuMinutter = new Date().getHours() * 60 + new Date().getMinutes();
+  let nuIndeks = -1;
+  smdRækker.forEach((r, i) => { if(tidTilMinutter(r.tid) <= nuMinutter) nuIndeks = i; });
+
+  const liste = (rækker, tilstand) => {
+    const el = fsLav('div', 'smdListe');
+    rækker.forEach((r, i) => el.appendChild(lavSmdPunkt(r, tilstand(i))));
+    rod.appendChild(el);
+  };
+
+  if(smdVisning === 'dag'){
+    liste(smdRækker, i => i === nuIndeks ? 'nu' : (i < nuIndeks ? 'forbi' : ''));
+    return;
+  }
+
+  if(nuIndeks >= 0) liste([smdRækker[nuIndeks]], () => 'nu');
+  else rod.appendChild(fsLav('div', 'fsIngen', 'Dagens første punkt er ikke begyndt endnu.'));
+  rod.appendChild(fsLav('h3', 'smdOverskrift', 'Det næste'));
+  const næste = smdRækker.slice(nuIndeks + 1, nuIndeks + 4);
+  if(næste.length > 0) liste(næste, () => '');
+  else rod.appendChild(fsLav('div', 'fsIngen', 'Ikke mere planlagt i dag.'));
+}
+
+// Hold "Lige nu" ajour, mens siden står åben
+setInterval(() => { if(aktuelSide === 'sammenMed' && !document.hidden) visSammenMed(); }, 60000);
 
 // ==================================================================
 // §104 IDÉER
